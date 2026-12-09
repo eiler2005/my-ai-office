@@ -26,8 +26,9 @@ current.
 
 **Currency, checked 2026-12-09:** the latest stable upstream release is
 [`v1.0.0`](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.0), published 2026-12-08.
-The repository pin targets Olympus. The last production release is
-[`v0.23.3`](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.3) while Olympus is in rehearsal.
+The production gateway, dashboard, wiki and workers use Olympus. The previous
+[`v0.23.3`](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.3) image set is
+retained for rollback.
 The [Olympus upgrade plan](../hermes/olympus-upgrade.md) records the verified target commit,
 dependency changes and results from running the same suites on both releases.
 The runtime build uses the

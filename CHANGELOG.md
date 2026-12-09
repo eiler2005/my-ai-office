@@ -18,6 +18,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Pinned the candidate runtime to Hermes 1.0.0, updated the Python lock and verified the
   Linux images, 372 regressions, Redis recovery and the offline state comparison on the VPS.
+- Switched the production gateway, dashboard, wiki and workers to the verified Olympus
+  image. Recorded the cold snapshot, operator checks and open observation in acceptance.
 
 ## [2026-12-01]
 

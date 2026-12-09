@@ -9,6 +9,32 @@ activation; this cutover was performed only after a separate instruction from th
 By Denis's instruction, further builds and tests run on the VPS; GitHub Actions is not used for
 them. Production tokens, the production bot, mail, and Syncthing are never used in rehearsal tests.
 
+## Olympus production switch, 2026-12-09
+
+The owner instructed the full switch and deferred their inbound Telegram test. At 12:24 Moscow
+time the gateway started on v1.0.0, followed by the dashboard, wiki, six standard workers and
+two tasks workers. The prior image map and checksum-verified cold snapshot are retained privately.
+The production Compose image selections were updated for both projects. Docker and neighboring
+long-lived containers retained their images and container identities.
+
+The new gateway connected to Telegram in polling mode and listed all five profiles and 28 active
+jobs. Telegram accepted an outbound test notice to the configured owner DM. The first natural
+slot completed both mailbox polling jobs and one Signals evaluation. A second Signals evaluation
+entered reconciliation with the previously observed private-channel access problem.
+
+The production panel passed mTLS refusal without a client certificate, password refusal and
+login, secure cookies, HTML and authenticated APIs, and WebSocket upgrade and replay checks.
+The probe used a one-day client certificate from the existing trusted CA because the previous
+probe certificate expired on December 5. The probe certificate and key were removed afterward.
+
+The owner exchange, naturally scheduled publications with per-part receipts and the 48-hour
+observation window remain open.
+
+A one-shot check via the personal gateway profile completed on GPT-6.2 Sol with medium reasoning
+and returned the correct official Olympus release citation. The CLI event stream did not expose a
+provider-native search completion event. Current-weather search in the owner's Telegram session
+remains part of the end-to-end check.
+
 ## Olympus preparation, 2026-12-09
 
 Local source rehearsals on 0.23.3 and 1.0.0 each passed 372 regressions and the native plugin,

@@ -1,9 +1,9 @@
 # Hermes Agent 1.0.0 upgrade plan for My AI Office
 
-**Status on 2026-12-09 — isolated VPS rehearsal passed.** Olympus passed 372 Linux regressions,
+**Status on 2026-12-09 — Olympus is active in production.** It passed 372 Linux regressions,
 the native contract and Redis recovery. The previous and candidate images read identical counts
-from independent copies of current state. Production promotion awaits the owner Telegram exchange
-and triage of the existing Signals failures. [Verification record](acceptance.md#olympus-preparation-2026-12-09)
+from independent copies of current state. The owner deferred the inbox exchange until available
+and authorized the complete switch. [Production check](acceptance.md#olympus-production-switch-2026-12-09)
 
 | Item | Evidence |
 | --- | --- |
@@ -11,7 +11,7 @@ and triage of the existing Signals failures. [Verification record](acceptance.md
 | Target | The annotated `v1.0.0` tag peels to `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`. Use that commit for the source and install stamp. |
 | Change under review | The containerized Hermes runtime, its Python lock, dashboard assets, Benka plugins and tests. The host already has its intended Docker version. |
 | Owners | The release operator prepares, tests, snapshots and switches services. Denis authorizes production activation and verifies the owner-facing Telegram exchange. |
-| Current acceptance | Local and isolated VPS comparisons complete. Production switch, live delivery and 48-hour observation are open. [Production record](acceptance.md) |
+| Current acceptance | Local and isolated VPS comparisons and production switch complete. The owner exchange, per-topic delivery and 48-hour observation remain open. [Production record](acceptance.md) |
 
 ## What changes for Benka
 
