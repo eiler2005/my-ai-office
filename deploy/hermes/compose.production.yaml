@@ -203,6 +203,7 @@ services:
 
   worker-telegram:
     <<: *runtime
+    image: ${BENKA_TELEGRAM_IMAGE:-${BENKA_RUNTIME_IMAGE:?}}
     command: [worker]
     env_file: ["${BENKA_STATE_ROOT:?}/private/bridges/telethon.env"]
     environment: {BENKA_MODEL_PROVIDERS_FILE: /run/benka/model-providers.json}

@@ -185,3 +185,20 @@ Those describe the retired runtime and are not current.
 - [Knowledge](../knowledge.md) — the five memory layers and what capture writes
 - [Schedules](schedules.md) — when each outbound surface receives its post
 - [ADR-0002](../adr/0002-telegram-as-the-operating-surface.md) — why Telegram, and why topics
+
+### Telegram digest layout
+
+The Telegram renderer gives each sourced story one place in the edition. It combines
+matching primary post links or identical normalized summaries across editorial selections and
+folders, keeping distinct source links. A channel name precedes its linked arrows, one per post.
+Folders, short items, side notes and watchpoints have distinct section icons. The first screen shows the period once, followed
+by coverage and the lead stories. The full editorial projections remain in the archive.
+Secondary notes fold into expandable quotations. Multipage editions show the page number
+at the bottom. The worker uses the allowlisted delivery journal and the native forum HTML
+transport with previews disabled. A rejected custom emoji falls back to its Unicode glyph.
+
+The official [BotNews examples](https://t.me/s/BotNews) use short topical headings and
+descriptive inline links. Telegram documents expandable quotations in its
+[HTML formatting reference](https://core.telegram.org/bots/api#html-style) and describes
+the bot owner's Premium eligibility for custom emoji in groups in the
+[Bot API changelog](https://core.telegram.org/bots/api-changelog#february-9-2026).

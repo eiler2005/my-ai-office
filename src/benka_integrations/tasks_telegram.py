@@ -253,7 +253,7 @@ def compose(client, cfg, now, *, pitches=None):
     return "\n\n".join(blocks), pitches
 
 
-def transmit(target, markup, *, edit=None, reply=None, buttons=None):
+def transmit(target, markup, *, edit=None, reply=None, buttons=None, format_id=FORMAT):
     from dotenv import dotenv_values
     from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, ReplyParameters
     from telegram.error import BadRequest
@@ -308,7 +308,7 @@ def transmit(target, markup, *, edit=None, reply=None, buttons=None):
             )
             return {
                 "message_id": str(result.message_id),
-                "format": FORMAT,
+                "format": format_id,
                 "sent_at": result.date.isoformat(),
                 "buttons": [b.callback_data for row in result.reply_markup.inline_keyboard for b in row]
                 if result.reply_markup else [],

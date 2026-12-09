@@ -3,68 +3,24 @@ Render and post structured digests to Telegram.
 """
 from __future__ import annotations
 
-import logging
+import asyncio
+import hashlib
 import os
 import re
-from html import escape
+from functools import partial
+from html import escape, unescape
+from urllib.parse import urlsplit
 
-import aiohttp
+from benka_integrations import tasks_telegram
+from benka_integrations.config import load_manifest
+from benka_integrations.delivery import send
+from benka_integrations.queue import connection
+from models import DigestDocument, DigestItem
 
-from models import DigestDocument, DigestItem, DigestSection, ModelMeta, friendly_model
-
-logger = logging.getLogger(__name__)
-
-BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 SUPERGROUP_ID = int(os.environ["DIGEST_SUPERGROUP_ID"])
 TOPIC_ID = int(os.environ["DIGEST_TOPIC_ID"])
-
-BASE_URL = f"https://api.telegram.org/bot{BOT_TOKEN}"
 MAX_MSG_LEN = 3900
-
-_ALLOWED_TAGS = {
-    "b",
-    "strong",
-    "i",
-    "em",
-    "u",
-    "ins",
-    "s",
-    "strike",
-    "del",
-    "a",
-    "code",
-    "pre",
-}
-_TAG_RE = re.compile(r"<(/?)(\w+)([^>]*)>", re.IGNORECASE)
-
-
-def _sanitize_html(text: str) -> str:
-    def _replace(match: re.Match) -> str:
-        slash, tag, attrs = match.group(1), match.group(2).lower(), match.group(3)
-        if tag not in _ALLOWED_TAGS:
-            return ""
-        if tag == "a" and not slash:
-            return f"<a{attrs}>"
-        return f"<{slash}{tag}>"
-
-    return _TAG_RE.sub(_replace, text)
-
-
-def _model_line(meta: ModelMeta) -> str:
-    if meta.local_fallback:
-        return "<i>local deterministic fallback · no LLM</i>"
-
-    parts = [meta.tier, friendly_model(meta.model_id)]
-    if meta.provider_fallback:
-        parts.append("fallback")
-    if meta.prompt_tokens > 0 and meta.completion_tokens > 0:
-        total = meta.prompt_tokens + meta.completion_tokens
-        parts.append(f"{round(meta.completion_tokens / total * 100)}% out")
-    return f"<i>{' · '.join(parts)}</i>"
-
-
-def _escape_list(items: list[str]) -> str:
-    return ", ".join(escape(item) for item in items if item)
+FORMAT = "digest-html-v1"
 
 
 def _pluralize(count: int, one: str, few: str, many: str) -> str:
@@ -77,303 +33,172 @@ def _pluralize(count: int, one: str, few: str, many: str) -> str:
     return many
 
 
-def _message_count(item: DigestItem) -> int:
-    return 1 + len(item.extra_post_urls)
+def _text(value: str) -> str:
+    return " ".join(value.split())
 
 
-def _section_message_count(section: DigestSection) -> int:
-    return sum(_message_count(item) for item in section.items)
+def _urls(item: DigestItem) -> list[str]:
+    return list(dict.fromkeys(url for url in [item.post_url, *item.extra_post_urls]
+                              if url and urlsplit(url).scheme in {"https", "http"}))
 
 
-def _section_channel_count(section: DigestSection) -> int:
-    return len(section.items)
+def _story_groups(document):
+    # The same selected post can occur in several editorial projections.
+    groups = []
+    for heading, items in [
+        ("Главное", document.must_read),
+        *((s.folder, s.items) for s in document.sections),
+        ("Коротко", document.new_glance),
+    ]:
+        for item in items:
+            summary = _text(item.summary).casefold()
+            urls = _urls(item)
+            matches = [g for g in groups if (summary and summary in g["summaries"])
+                       or (item.post_url and item.post_url in g["primary_urls"])]
+            if matches:
+                group = matches[0]
+                for other in matches[1:]:
+                    group["primary_urls"].update(other["primary_urls"])
+                    group["sources"].update(other["sources"])
+                    group["summaries"].update(other["summaries"])
+                    groups.remove(other)
+            else:
+                group = dict(heading=heading, item=item, sources={}, summaries=set(), primary_urls=set())
+                groups.append(group)
+            group["primary_urls"].add(item.post_url)
+            group["summaries"].add(summary)
+            for url in urls:
+                group["sources"].setdefault(url, item.channel)
+    return groups
 
 
-def _summary_text(value: str) -> str:
-    text = re.sub(r"https?://\S+", " ", value or "")
-    text = re.sub(r"www\.\S+", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return escape(text)
+def _story(group):
+    item = group["item"]
+    by_channel = {}
+    for url, channel in group["sources"].items():
+        by_channel.setdefault(channel, []).append(f'<a href="{escape(url, quote=True)}">→</a>')
+    sources = []
+    for channel, arrows in by_channel.items():
+        links = arrows[0] if len(arrows) == 1 else "(" + ", ".join(arrows) + ")"
+        sources.append(f"{escape(_text(channel) or 'Источник')} {links}")
+    summary = ("📌 " if item.pinned else "") + escape(_text(item.summary))
+    return summary + "\n" + (" · ".join(sources) or escape(item.channel))
 
 
-def _render_lead_line(value: str) -> str:
-    raw = re.sub(r"\s+", " ", value or "").strip()
-    match = re.match(r"^([^:]{2,80}):\s*(.+)$", raw)
-    if not match:
-        return f"• {_summary_text(raw)}"
-    channel, summary = match.group(1), match.group(2)
-    return f"• <b>{escape(channel)}</b>: {_summary_text(summary)}"
-
-
-def _lead_candidates(document: DigestDocument) -> list[DigestItem]:
-    candidates = [*document.must_read, *document.new_glance]
-    for section in document.sections:
-        candidates.extend(section.items)
-    return candidates
-
-
-def _normalized_terms(value: str) -> set[str]:
-    return {
-        item.casefold()
-        for item in re.findall(r"[A-Za-zА-Яа-я0-9]{4,}", value or "")
-        if item
-    }
-
-
-def _item_urls(item: DigestItem) -> set[str]:
-    return {url for url in [item.post_url, *item.extra_post_urls] if url}
-
-
-def _find_lead_item(document: DigestDocument, value: str, used_urls: set[str] | None = None) -> DigestItem | None:
-    used_urls = used_urls or set()
-    raw = re.sub(r"\s+", " ", value or "").strip()
-    match = re.match(r"^([^:]{2,80}):\s*(.+)$", raw)
-    candidates = [item for item in _lead_candidates(document) if not (_item_urls(item) & used_urls)]
-    for item in candidates:
-        if match and item.channel == match.group(1).strip() and item.summary == match.group(2).strip():
-            return item
-
-    lead_terms = _normalized_terms(raw)
-    scored: list[tuple[float, DigestItem]] = []
-    for item in candidates:
-        item_text = f"{item.channel} {item.summary} {' '.join(item.also_mentioned)}"
-        item_terms = _normalized_terms(item_text)
-        overlap = len(lead_terms & item_terms)
-        if not overlap:
-            continue
-        channel_bonus = 2 if item.channel.casefold() in raw.casefold() else 0
-        scored.append((overlap + channel_bonus, item))
-    if scored:
-        scored.sort(key=lambda pair: pair[0], reverse=True)
-        if scored[0][0] >= 2:
-            return scored[0][1]
-
-    return candidates[0] if candidates else None
-
-
-def _render_post_links(item: DigestItem) -> str:
-    urls = [item.post_url, *item.extra_post_urls]
-    arrows = [f'<a href="{escape(url, quote=True)}">→</a>' for url in urls if url]
-    if not arrows:
-        return ""
-    if len(arrows) == 1:
-        return f" {arrows[0]}"
-    return f" ({', '.join(arrows)})"
-
-
-def _render_item(item: DigestItem) -> str:
-    prefix = "📌 " if item.pinned else ""
-    message_count = _message_count(item)
-    channel = (
-        f"<b>{escape(item.channel)}</b> "
-        f"<i>· {message_count} {_pluralize(message_count, 'сообщение', 'сообщения', 'сообщений')}</i>"
-    )
-    summary = _summary_text(item.summary)
-    links = _render_post_links(item)
-    return f"{prefix}{channel}\n{summary}{links}"
-
-
-def _render_section_header(section: DigestSection) -> str:
-    folder = escape(section.folder)
-    channels = _section_channel_count(section)
-    messages = _section_message_count(section)
-    counts = (
-        f" <i>· {channels} {_pluralize(channels, 'канал', 'канала', 'каналов')} "
-        f"/ {messages} {_pluralize(messages, 'сообщение', 'сообщения', 'сообщений')}</i>"
-    )
-    if section.folder_link:
-        return f'📁 <a href="{escape(section.folder_link, quote=True)}">{folder}</a>{counts}'
-    return f"📁 <b>{folder}</b>{counts}"
-
-
-def _render_item_list(items: list[DigestItem]) -> list[str]:
-    return [_render_item(item) for item in items]
-
-
-def _render_section(section: DigestSection) -> list[str]:
-    lines = [_render_section_header(section)]
-    for idx, item in enumerate(section.items):
-        if idx:
-            lines.append("")
-        lines.append(_render_item(item))
-    return lines
-
-
-def _shown_post_count(document: DigestDocument) -> int:
-    seen: set[str] = set()
-    for item in document.new_glance:
-        if item.post_url:
-            seen.add(item.post_url)
-        for extra_url in item.extra_post_urls:
-            seen.add(extra_url)
-    for item in document.must_read:
-        if item.post_url:
-            seen.add(item.post_url)
-        for extra_url in item.extra_post_urls:
-            seen.add(extra_url)
-    for section in document.sections:
-        for item in section.items:
-            if item.post_url:
-                seen.add(item.post_url)
-            for extra_url in item.extra_post_urls:
-                seen.add(extra_url)
-    return len(seen)
-
-
-def _story_count(document: DigestDocument) -> int:
-    section_items = sum(len(section.items) for section in document.sections)
-    if section_items:
-        return section_items
-    return len(document.must_read) + len(document.new_glance)
-
-
-def _render_themes(document: DigestDocument) -> list[str]:
-    title = "Пульс дня"
-    if not document.themes:
-        return []
-    return ["", f"<b>{title}</b>", *[f"• {escape(item)}" for item in document.themes]]
-
-
-def _render_footer(document: DigestDocument) -> list[str]:
-    shown_posts = _shown_post_count(document)
-    reserve = max(document.stats.posts_selected - shown_posts, 0)
-    lines = [
-        "",
-        "<b>Итоги</b>",
-        (
-            f"• Просмотрено <b>{document.stats.new_posts_seen}</b> новых постов "
-            f"из <b>{document.stats.channels_in_scope}</b> каналов в скоупе."
-        ),
-        (
-            f"• В выпуск вошло <b>{_story_count(document)}</b> сюжетов и "
-            f"<b>{shown_posts}</b> прямых ссылок на посты; в резерве осталось около "
-            f"<b>{reserve}</b> сигналов."
-        ),
-    ]
-    if document.quiet_folders:
-        quiet_parts = []
-        for folder in document.quiet_folders:
-            messages = document.stats.folder_message_counts.get(folder, 0)
-            channels = document.stats.folder_channel_counts.get(folder, 0)
-            if messages > 0:
-                quiet_parts.append(
-                    f"<b>{escape(folder)}</b> "
-                    f"({channels} {_pluralize(channels, 'канал', 'канала', 'каналов')} / "
-                    f"{messages} {_pluralize(messages, 'сообщение', 'сообщения', 'сообщений')})"
-                )
-        if quiet_parts:
-            lines.append(f"• Активные папки вне финального обзора: {', '.join(quiet_parts)}.")
-    return lines
+def _icon(heading):
+    return {"Главное": tasks_telegram.CUSTOM, "Коротко": "⚡", "На полях": "📝",
+            "За чем следить": "🔭"}.get(heading, "📁")
 
 
 def render_digest_html(document: DigestDocument) -> str:
-    active_channels = document.stats.active_channels_seen or document.stats.channels_in_scope
-    lines = [
-        (
-            f"📊 <b>{escape(document.title)}</b> | {escape(document.period_label)} "
-            f"({active_channels} {_pluralize(active_channels, 'канал', 'канала', 'каналов')}, "
-            f"обработано {document.stats.new_posts_seen} "
-            f"{_pluralize(document.stats.new_posts_seen, 'сообщение', 'сообщения', 'сообщений')}, "
-            f"в выпуске {document.stats.posts_selected} "
-            f"{_pluralize(document.stats.posts_selected, 'пост', 'поста', 'постов')})"
-        ),
-    ]
-
-    if document.digest_type == "editorial" and document.executive_summary:
-        lines.append("")
-        lines.append("<b>Резюме дня</b>")
-        lines.extend(f"• {escape(item)}" for item in document.executive_summary)
-
-    if document.lead:
-        lines.append("")
-        lines.append("🧭 <b>Главное</b>")
-        used_lead_urls: set[str] = set()
-        for item in document.lead:
-            lead_line = _render_lead_line(item)
-            lead_item = _find_lead_item(document, item, used_urls=used_lead_urls)
-            if lead_item:
-                lead_line += _render_post_links(lead_item)
-                used_lead_urls.update(_item_urls(lead_item))
-            lines.append(lead_line)
-
-    lines.extend(_render_themes(document))
-
-    if document.new_glance:
-        lines.append("")
-        lines.append(
-            f"✨ <b>Новое</b> <i>· обработано {document.stats.new_posts_seen} "
-            f"{_pluralize(document.stats.new_posts_seen, 'сообщение', 'сообщения', 'сообщений')}</i>"
-        )
-        for idx, item in enumerate(document.new_glance):
-            if idx:
-                lines.append("")
-            lines.append(_render_item(item))
-
-    if document.must_read and document.digest_type in {"morning", "editorial"}:
-        lines.append("")
-        lines.append("<b>Must read</b>")
-        lines.extend(_render_item_list(document.must_read))
-
-    if document.sections:
-        lines.append("")
-        lines.append("🗂 <b>Папки</b>")
-        for idx, section in enumerate(document.sections):
-            if idx:
-                lines.append("")
-            lines.extend(_render_section(section))
-
-    if document.low_signal:
-        lines.append("")
-        lines.append("<b>Low signal</b>")
-        lines.extend(f"• {escape(item)}" for item in document.low_signal)
-
-    if document.watchpoints:
-        lines.append("")
-        lines.append("<b>Watchpoints</b>")
-        lines.extend(f"• {escape(item)}" for item in document.watchpoints)
-
-    lines.extend(_render_footer(document))
-
-    lines.append("")
-    lines.append(_model_line(document.model_meta))
-    return _sanitize_html("\n".join(lines).strip())
+    title, period = _text(document.title), _text(document.period_label)
+    if period and period not in title:
+        title = f"{title} · {period}"
+    stats = document.stats
+    count = stats.active_channels_seen or stats.channels_in_scope
+    blocks = [f"📰 <b>{escape(title)}</b>\n<i>{count} {_pluralize(count, 'канал', 'канала', 'каналов')}"
+              f" · прочитано: {stats.new_posts_seen} · отобрано: {stats.posts_selected}</i>"]
+    groups = _story_groups(document)
+    headings = {}
+    for group in groups:
+        headings.setdefault(group["heading"], []).append(_story(group))
+    if groups and "Главное" not in headings:
+        # Use sourced stories for the lead. Generated lead/theme paraphrases
+        # are retained in the archive and do not need a second Telegram slot.
+        first = next(iter(headings))
+        highlights = headings[first][:2]
+        headings[first] = headings[first][2:]
+        headings = {"Главное": highlights, **headings}
+    folder_links = {s.folder: s.folder_link for s in document.sections if s.folder_link}
+    for heading, stories in headings.items():
+        if stories:
+            label = escape(heading)
+            link = folder_links.get(heading)
+            if link and urlsplit(link).scheme in {"http", "https"}:
+                label = f'<a href="{escape(link, quote=True)}">{label}</a>'
+            blocks.append(f"{_icon(heading)} <b>{label}</b>\n{stories[0]}")
+            blocks.extend(stories[1:])
+    seen = {summary for group in groups for summary in group["summaries"]}
+    notes = []
+    if not groups:
+        notes.append(("Главное", document.executive_summary or document.lead or document.themes))
+    notes.extend([("На полях", document.low_signal), ("За чем следить", document.watchpoints)])
+    for heading, entries in notes:
+        lines = []
+        for entry in entries:
+            value = _text(entry)
+            if value and value.casefold() not in seen:
+                lines.append("• " + escape(value))
+                seen.add(value.casefold())
+        if lines:
+            body = "\n".join(lines)
+            blocks.append(f"{_icon(heading)} <b>{heading}</b>\n<blockquote expandable>{body}</blockquote>")
+    return "\n\n".join(blocks)
 
 
-def _split_text(text: str) -> list[str]:
-    if len(text) <= MAX_MSG_LEN:
-        return [text]
+def _units(markup):
+    plain = unescape(re.sub(r"<[^>]*>", "", markup))
+    return len(plain.encode("utf-16-le")) // 2
 
-    chunks: list[str] = []
+
+def _split_text(text):
+    chunks = []
     current = ""
-    for paragraph in text.split("\n\n"):
-        block = paragraph + "\n\n"
-        if len(block) > MAX_MSG_LEN:
+    for block in text.split("\n\n"):
+        if _units(block) > MAX_MSG_LEN:
             if current:
-                chunks.append(current.strip())
+                chunks.append(current)
                 current = ""
-            for start in range(0, len(block), MAX_MSG_LEN):
-                chunks.append(block[start : start + MAX_MSG_LEN].strip())
+            chunks.extend(_split_long_block(block))
             continue
-        if len(current) + len(block) > MAX_MSG_LEN:
-            if current:
-                chunks.append(current.strip())
+        combined = current + "\n\n" + block if current else block
+        if _units(combined) > MAX_MSG_LEN:
+            chunks.append(current)
             current = block
         else:
-            current += block
-    if current.strip():
-        chunks.append(current.strip())
+            current = combined
+    if current:
+        chunks.append(current)
     return chunks
 
 
-def _apply_part_headers(chunks: list[str]) -> list[str]:
-    if len(chunks) <= 1:
+def _split_long_block(block):
+    # Tokenize only our own escaped markup; close and reopen active entities.
+    opened, chunks, parts = [], [], []
+    size = 0
+    for token in re.findall(r"<[^>]+>|&[^;\s]+;|.", block, re.S):
+        if token.startswith("<"):
+            if token.startswith("</"):
+                opened.pop()
+            else:
+                tag = token[1:-1].split()[0]
+                opened.append((token, f"</{tag}>"))
+        else:
+            width = len(unescape(token).encode("utf-16-le")) // 2
+            if size + width > MAX_MSG_LEN:
+                chunks.append("".join(parts + [end for _, end in reversed(opened)]))
+                parts = [start for start, _ in opened]
+                size = 0
+            size += width
+        parts.append(token)
+    if size:
+        chunks.append("".join(parts))
+    return chunks
+
+
+def _apply_part_headers(chunks):
+    if len(chunks) < 2:
         return chunks
-    total = len(chunks)
-    return [f"<b>Часть {idx}/{total}</b>\n\n{chunk}" for idx, chunk in enumerate(chunks, start=1)]
+    return [f"{chunk}\n\n<i>{idx}/{len(chunks)}</i>" for idx, chunk in enumerate(chunks, 1)]
 
 
 async def post_digest(document: DigestDocument) -> bool:
-    from benka_integrations.legacy_delivery import post_text
+    config = load_manifest()
+    target = f"telegram:{SUPERGROUP_ID}:{TOPIC_ID}"
+    client = connection(config)
     for chunk in _apply_part_headers(_split_text(render_digest_html(document))):
-        await post_text(chunk, chat_id=SUPERGROUP_ID, topic_id=TOPIC_ID)
+        digest = hashlib.sha256(chunk.encode()).hexdigest()
+        identity = f"{os.environ['BENKA_RUN_ID']}:{target}:{digest}"
+        await asyncio.to_thread(send, client, config, delivery_id=identity, target=target,
+                                text=chunk, transport=partial(tasks_telegram.transmit, format_id=FORMAT), format_id=FORMAT)
     return True

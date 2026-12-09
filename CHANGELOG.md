@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Added a source-linked, deduplicated Telegram digest with native HTML delivery, section icons, one clickable arrow per post, collapsible notes and compact pagination.
+
 - Pinned the candidate runtime to Hermes 1.0.0, updated the Python lock and verified the
   Linux images, 372 regressions, Redis recovery and the offline state comparison on the VPS.
 - Switched the production gateway, dashboard, wiki and workers to the verified Olympus

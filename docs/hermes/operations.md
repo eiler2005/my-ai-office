@@ -376,3 +376,20 @@ Record every secret rotation and every change in source behaviour in the [drift 
 
 After the switch, at least 48 hours of real runs of every daily workflow are required, with stable
 queues and stable memory.
+
+### Telegram digest renderer rollout (2026-12-09)
+
+Only the Telegram worker uses the Olympus-derived image `benka-hermes:digest-bcb241f20cc01161`.
+Its Compose service reads the optional `BENKA_TELEGRAM_IMAGE` override from the private
+Compose environment. The default comes from the shared runtime pin. At the next full-runtime
+upgrade, build the digest code into that image and remove the worker override after verification.
+
+The worker was idle before shutdown. Its state and Telethon session volumes were backed up
+cold and checksummed. The release report retains the previous Compose configuration and image
+reference. For a renderer rollback, remove only the digest image override and recreate
+`worker-telegram` with the production Compose environment and `--no-deps`. Preserve the
+current cursors, sessions and delivery receipts to avoid replaying completed editions.
+
+The VPS image passed the poster tests and the running worker passed the credential and route
+checks. Telegram confirmed the configured forum and bot membership. An actual scheduled
+delivery is verified separately by its confirmed message IDs and returned entity types.
