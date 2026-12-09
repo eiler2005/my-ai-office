@@ -63,19 +63,19 @@ def test_project_acceptance_observation_and_feed_edition_have_separate_clocks():
         now,
     )
     tb.record(
-        client, "reddit", lambda: {"edition": "2026-11-23T16:21:08Z", "items": []}, now
+        client, "reddit", lambda: {"edition": "2026-11-23T16:21:08Z", "items": [
+            {"title": "Разбор кейса", "url": "https://example.test/case", "why": "Измерили время проверки."}
+        ]}, now
     )
     text, _ = tg.compose(client, {"projects": {"book": "Книга"}}, now, pitches=[])
     for fact in (
-        "банк 01.12 в 21:05",
         "Принято 01.12 в 01:17",
         "Проверить ссылки",
-        "Следующая дата ещё не назначена",
-        "23.11 в 19:21",
-        "Сверен 01.12 в 21:10",
-        "8 дн.",
+        "выпуск 23.11 в 19:21",
+        "Измерили время проверки.",
     ):
         assert fact in text
     tb.record(client, "project:book", lambda: 1 / 0, now)
     text, _ = tg.compose(client, {"projects": {"book": "Книга"}}, now, pitches=[])
-    assert "Свежих данных нет" in text and "Проверить ссылки" not in text
+    assert "свежих статусов нет" in text and "Проверить ссылки" not in text
+    assert "данные на 01.12 21:05" in text and "Принято 01.12 в 01:17 · Выпуск" in text

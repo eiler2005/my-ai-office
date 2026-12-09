@@ -4,24 +4,37 @@ The owner chose one Russian message in the personal Telegram forum topic `tasks`
 in `Europe/Moscow` every day, including quiet days. The source poll starts at 09:15.
 The [schedule reference](../reference/schedules.md) describes the two Hermes jobs.
 
-## Approved message format
+## Daily message format
 
-The daily brief uses `tasks-html-v4`. Its opening shows the last confirmed send,
-next poll, next brief and nearest deadline. Expandable quotes show each project's
-status, accepted outcomes and next step. Stale data is labeled with the last successful
-observation. The brief includes up to two sourced editorial ideas, dated research
-and today's enabled personal commitments.
+The `tasks-html-v5` layout opens with each project's status and latest accepted
+result. It shows the two earliest open commitments and up to three changes since
+the previous confirmed issue. A deadline move includes both dates. A checkout
+observation may identify a new revision. A reviewer’s attention note and the
+operator’s next action each get a line when they contain different information.
+Review-derived status carries the review date when Radar supplies it. On a
+failed poll the entry shows the last observed status, result and open work with
+their observation date. Overdue labels and next actions use fresh observations.
 
-Telegram receives bold headings, italic labels and disabled link previews. The
-custom emoji has a plain thumbs-up fallback. Telegram's response records the actual
-entities and the original send timestamp. Each daily issue fits in one message.
+For example, consider a sample project whose review moved from 10 December to
+12 December while it entered editing. Its row can show the accepted layout,
+the transition to editing, the two dates, the diagrams flagged by the reviewer
+and the meeting the owner plans to arrange. If the next poll fails, the row
+retains the dated acceptance and describes the review as open at that observation.
+
+The findings section links each chosen story to its source and uses the supplied
+summary or editorial angle when available. An editorial pitch can also carry a
+concrete use for the finding. Publication and edition dates are labeled separately.
+Previously displayed research URLs
+and feed editions are checked against the prior 14 days of confirmed issues.
+The inline buttons select the same findings that appear in the text. Telegram
+receives a single HTML message with link previews disabled.
 [Telegram Bot API formatting](https://core.telegram.org/bots/api#html-style)
 
 The owner can ask for deadlines, overdue items, a research summary or one pitch.
 The admission hook checks owner and topic, reads the scoped source and answers in
 the same thread. `tasks_brief.revise_today` updates the confirmed message and preserves
-item order. Copies and edits have separate delivery receipts. The brief shows the
-native Moscow-time schedule, including disabled jobs and stale observations.
+item order. Copies and edits have separate delivery receipts. The schedule registry
+keeps the native Moscow-time slots for operational checks.
 
 ### Preparing a draft from a finding
 

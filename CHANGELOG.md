@@ -20,6 +20,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Deployed distinct channel, work-mail and personal-inbox layouts with native Telegram HTML, bold source lines and shared pagination. Recorded their editorial standards.
 
+- Expanded the daily project brief with dated results, changes since the previous
+  confirmed issue, deadline moves, review notes and next actions. Findings carry
+  source summaries and editorial uses. Failed polls retain the last dated status.
+
 - Redesigned work and personal mailbox digests around decisions, deadlines, updates and a compact sender list for background mail. Switched their outbound format to native Telegram HTML.
 
 - Added a source-linked, deduplicated Telegram digest with native HTML delivery, section icons, one clickable arrow per post, collapsible notes and compact pagination.

@@ -27,10 +27,12 @@ def test_registry_and_quiet_duplicate_delivery(monkeypatch, tmp_path):
     monkeypatch.setattr(tb.tasks_telegram,"transmit",transmit)
     tb.deliver(client, config, cfg, {}, now)
     tb.deliver(client, config, cfg, {}, now)
-    assert len(calls) == 1 and "просрочено 0" in calls[0] and "<blockquote expandable>" in calls[0]
+    assert len(calls) == 1 and "В работе · Review · срок 1 декабря" in calls[0]
+    assert "Следующая сверка" not in calls[0]
     tomorrow = now + timedelta(days=1)
     tb.deliver(client, config, cfg, {}, tomorrow)
-    assert len(calls) == 2 and "Свежих данных нет" in calls[1] and "просрочено 0" not in calls[1]
+    assert len(calls) == 2 and "свежих статусов нет" in calls[1]
+    assert "На тот момент в работе · Review" in calls[1] and "срок прошёл" not in calls[1]
     p["authorities"][0]["last_success_at"] = tomorrow.isoformat()
     tb.record(client,"project:sample",lambda:p,tomorrow)
     assert "Просрочено 1" in tb.project_text(client,cfg,"sample",tomorrow)

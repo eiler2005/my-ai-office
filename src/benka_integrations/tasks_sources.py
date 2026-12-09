@@ -80,7 +80,7 @@ def candidate(title, url, *, source, when="", why="", action=""):
             except (TypeError, ValueError, OverflowError):
                 pass
     return {"title": title, "url": url, "source": source, "date": date,
-            "why": line(why, 170), "action": line(action, 170)}
+            "why": line(why, 320), "action": line(action, 180)}
 
 
 def last30(settings):

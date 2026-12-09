@@ -5,17 +5,16 @@ from __future__ import annotations
 import asyncio
 import html
 import re
-from datetime import date, datetime
+from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import tasks_calendar as calendar, tasks_sources as sources
 
-FORMAT = "tasks-html-v4"
+FORMAT = "tasks-html-v5"
 CUSTOM = '<tg-emoji emoji-id="5368324170671202286">👍</tg-emoji>'
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
-WEEKDAYS = "понедельник вторник среда четверг пятница суббота воскресенье".split()
 
 
 def day_label(value):
@@ -25,8 +24,10 @@ def day_label(value):
 
 def esc(value, limit=180):
     text = " ".join(str(value or "").split())
-    if len(text) > limit:
-        text = text[: limit - 1].rsplit(" ", 1)[0].rstrip(",.:") + "…"
+    encoded = text.encode("utf-16-le")
+    if len(encoded) > limit * 2:
+        prefix = encoded[: (limit - 1) * 2].decode("utf-16-le", errors="ignore")
+        text = prefix.rsplit(" ", 1)[0].rstrip(",.:") + "…"
     return html.escape(text)
 
 
@@ -77,180 +78,142 @@ def inventory(client, cfg, now):
     return rows
 
 
-def project_line(row):
-    _, name, p, observed, fresh = row
-    if not fresh:
-        return f"<b>{esc(name, 60)}</b> · " + (
-            f"последняя сверка {observed:%d.%m %H:%M} МСК."
-            if observed
-            else "ожидает первой сверки."
-        )
-    tasks = p.get("commitments", [])
-    completed = [v for v in tasks if v["state"] == "done"]
-    opened = [v for v in tasks if v["state"] == "open"]
-    # Prefer the two most recent accepted periods. Their labels have been approved for this topic.
-    completed.sort(key=lambda v: v.get("accepted_at") or "", reverse=True)
-    result = f"<b>{esc(name, 60)}</b> · банк {observed:%d.%m в %H:%M}"
-    for v in completed[:2]:
-        stamp = calendar.moment(v.get("accepted_at"))
-        caption = esc(v.get("result_label") or v["label"], 135)
-        result += f"\nПринято {stamp or 'без отметки времени'} · {caption}"
-    if not completed:
-        result += "\nПринятых результатов пока нет."
-    if opened:
-        dated = sorted(
-            (v for v in opened if v.get("due_on")), key=lambda v: v["due_on"]
-        )
-        if dated:
-            v = dated[0]
-            result += (
-                f"\nСледующий срок · {day_label(v['due_on'])} — {esc(v['label'], 85)}."
-            )
-        else:
-            result += f"\n→ Открыто {len(opened)}, срок ещё не согласован."
-    else:
-        cycle = p.get("report_cycle") or "Дата следующего выпуска ещё не назначена."
-        result += "\n" + esc(cycle, 115)
-    note = next((v["attention"] for v in completed[:2] if v.get("attention")), "")
-    action = p.get("next_action", {}).get("label")
-    if note or action:
-        result += "\n<i>Обратить внимание</i> · " + esc(note or action, 160)
-    return result
+def project_line(row, previous=None, *, today):
+    _, name, project, observed, fresh = row
+    if not observed:
+        return f"<b>{esc(name, 60)}</b> — пока нет подтверждённого статуса."
+    status = project.get("status", {})
+    label = status.get("label") or "статус пока не указан"
+    stamp = "" if fresh else f" · данные на {observed:%d.%m %H:%M}"
+    if status.get("source") == "review" and status.get("recorded_at"):
+        stamp += " · оценка от " + calendar.moment(status["recorded_at"])
+    if status.get("stale"):
+        label += " (оценка требует обновления)"
+    lines = [f"<b>{esc(name, 60)}</b> — {esc(label, 95)}{stamp}"]
+    commitments = project.get("commitments", [])
+    completed = sorted((v for v in commitments if v["state"] == "done"),
+                       key=lambda v: v.get("accepted_at") or "", reverse=True)
+    last = completed[0] if completed else {}
+    if last:
+        when = calendar.moment(last.get("accepted_at"))
+        caption = esc(last.get("result_label") or last["label"], 180)
+        lines.append(f"Принято {when} · {caption}" if when else f"Последний результат · {caption}")
+    if fresh:
+        changes = project_changes(project, previous, shown_result=last.get("id"))
+        if changes:
+            lines.append("Изменилось · " + "\n".join(changes[:3]))
+    opened = sorted((v for v in commitments if v["state"] == "open"),
+                    key=lambda v: v.get("due_on") or "9999")
+    for task in opened[:2]:
+        due = f" · срок {day_label(task['due_on'])}" if task.get("due_on") else ""
+        if fresh and task.get("due_on") and task["due_on"] < today:
+            due += " (срок прошёл)"
+        lines.append(f"{'В работе' if fresh else 'На тот момент в работе'} · {esc(task['label'], 105)}{due}")
+    if fresh:
+        note = last.get("attention")
+        action = project.get("next_action", {}).get("label")
+        if note:
+            lines.append("Требует внимания · " + esc(note, 160))
+        if action and action != note and all(action != v["label"] for v in opened[:2]):
+            lines.append("Дальше · " + esc(action, 160))
+    return "\n".join(lines)
 
 
-def compose(client, cfg, now, *, pitches=None):
-    from .tasks_brief import read, stories
+def project_changes(project, previous, *, shown_result):
+    changes = []
+    if previous:
+        before = previous.get("status", {}).get("label")
+        after = project.get("status", {}).get("label")
+        if before and after and before != after:
+            changes.append(f"{esc(before, 55)} → {esc(after, 55)}")
+        old = {v["id"]: v for v in previous.get("commitments", []) if v.get("id")}
+        for task in project.get("commitments", []):
+            if not task.get("id"):
+                continue
+            prior = old.get(task["id"])
+            title = esc(task["label"], 100)
+            if task["state"] == "done" and task["id"] != shown_result and (not prior or prior["state"] != "done"):
+                changes.append(f"завершено дело «{title}»")
+            if task["state"] == "open":
+                if not prior:
+                    changes.append(f"появилось дело «{title}»")
+                elif prior["state"] != "open":
+                    changes.append(f"снова в работе «{title}»")
+                elif prior.get("due_on") != task.get("due_on"):
+                    due = day_label(task["due_on"]) if task.get("due_on") else "пока не назначен"
+                    if prior.get("due_on") and task.get("due_on"):
+                        changes.append(f"срок по делу «{title}» перенесли с {day_label(prior['due_on'])} на {due}")
+                    else:
+                        changes.append(f"новый срок по делу «{title}» — {due}")
+        def revision(p):
+            return next((a.get("revision") for a in p.get("authorities", [])
+                         if a["key"] == "checkout" and a.get("result") == "ok"), None)
+        if revision(previous) and revision(project) and revision(previous) != revision(project):
+            changes.append("обновилась версия кода")
+        elif "checkout" in project.get("changes", []):
+            changes.append("с предыдущего опроса обновилась версия кода")
+    elif "checkout" in project.get("changes", []):
+        changes.append("с предыдущего опроса обновилась версия кода")
+    return changes
 
-    rows = inventory(client, cfg, now)
-    good = [row for row in rows if row[-1]]
-    today = now.date().isoformat()
-    slots = read(client, "calendar")
-    tasks = [(row[1], v) for row in good for v in row[2].get("commitments", [])]
-    opened = [(name, v) for name, v in tasks if v["state"] == "open"]
-    dated = sorted(
-        [(v["due_on"], name, v) for name, v in opened if v.get("due_on")],
-        key=lambda it: (it[0], it[1]),
-    )
-    late = [it for it in dated if it[0] < today]
-    done = sum(v["state"] == "done" for _, v in tasks)
-    title = f"<b>Радар проектов</b> · {WEEKDAYS[now.weekday()]}, {day_label(today)} {now.year}"
-    check = f"Проверено проектов {len(good)} из {len(rows)}"
-    if good:
-        check += f" · {max(v[3] for v in good):%d.%m в %H:%M}"
-    blocks = [
-        title + "\n<i>" + check + " · время московское</i>",
-        "Последняя отправленная сводка · "
-        + calendar.last_issue(client, now)
-        + "\nСледующая сверка · "
-        + calendar.next_slot(slots, "poll", now)
-        + "\nСледующая сводка · "
-        + calendar.next_slot(slots, "brief", now, after_issue=True),
-    ]
-    if good:
-        blocks.append(
-            f"{CUSTOM} <b>По проверенным проектам</b>\nПринято {done} · открыто {len(opened)} · просрочено {len(late)}."
-        )
-    if len(good) < len(rows):
-        blocks.append(
-            "Свежих данных нет · "
-            + ", ".join(esc(row[1], 60) for row in rows if not row[-1])
-            + "."
-        )
-    if dated:
-        due, name, v = dated[0]
-        diff = (date.fromisoformat(due) - now.date()).days
-        heading = (
-            "Просрочено" if diff < 0 else "На сегодня" if not diff else "Ближайший срок"
-        )
-        next_step = next(
-            (
-                row[2].get("next_action", {}).get("label")
-                for row in good
-                if row[1] == name
-            ),
-            "",
-        )
-        focus = f"<b>{heading} · {day_label(due)}</b>\n{esc(name, 60)} — {esc(v['label'], 95)}."
-        if next_step:
-            focus += "\n" + esc(next_step, 150)
-        blocks.append(focus)
-    elif good:
-        blocks.append("Следующий срок по проверенным обязательствам пока не назначен.")
-    if rows:
-        details = "\n\n".join(project_line(row) for row in rows[:6])
-        if len(rows) > 6:
-            details += f"\nЕщё проектов · {len(rows) - 6}."
-        blocks.append(
-            "<b>Что сделано и где продолжить</b>\n<blockquote expandable>"
-            + details
-            + "</blockquote>"
-        )
+
+def compose(client, cfg, now, *, pitches=None, rows=None, cards=None):
+    from .tasks_brief import PREFIX, read, stories
+    from .tasks_editorial import research_cards
+
+    if rows is None:
+        rows = inventory(client, cfg, now)
     if pitches is None:
         _, pitches = stories(client, now, "daily")
-    for i, idea in enumerate(pitches[:2], 1):
-        block = f"<b>{'Тема для Telegram' if i == 1 else 'Ещё одна тема'}</b>\n<b>{esc(idea['title'], 125)}</b>"
-        if idea.get("why"):
-            block += "\n" + esc(idea["why"], 155)
-        if idea.get("action"):
-            block += "\n<i>Первый шаг</i> · " + esc(idea["action"], 150)
-        if ref := source_link(idea):
-            block += "\nИсточник · " + ref
-        blocks.append(block)
-    source_lines = []
-    for key, label in (("last30", "Last30Days"), ("reddit", "Reddit Radar")):
-        state = read(client, key)
-        data = state.get("data", {})
-        stamp = data.get("edition", "")
-        info = calendar.moment(stamp) if stamp else "дата неизвестна"
-        line = f"<b>{label}</b> · выпуск {info}"
-        if key == "last30" and data.get("coverage"):
-            line += " · запросов выполнено " + esc(data["coverage"], 10)
-        observed = calendar.moment(state.get("success")) or "ещё не проверен"
-        line += "\nСверен " + observed
-        if key == "last30":
-            line += ". Следующий сбор · " + calendar.next_slot(slots, "last30", now)
-        else:
-            line += ". Следующая публикация Broad — вручную, дата неизвестна."
-            if stamp:
-                value = datetime.fromisoformat(stamp)
-                publication = (
-                    value.astimezone(calendar.MSK).date()
-                    if value.tzinfo
-                    else value.date()
-                )
-                age = (now.date() - publication).days
-                if age > 0:
-                    line += f" Возраст выпуска · {age} дн."
-        if state.get("error") or not state.get("success"):
-            line += " · сейчас источник недоступен"
-        from .tasks_editorial import feed_items
-        entries = feed_items(client, key, pitches)
-        if entries and not state.get("error"):
-            item = entries[0]
-            link = html.escape(sources.url_key(item["url"]), quote=True)
-            line += f'\nВ подборке · <a href="{link}">{esc(item["title"], 100)}</a>'
-        source_lines.append(line)
-    blocks.append("<b>Что прочитал Бенька</b>\n" + "\n".join(source_lines))
+    if cards is None:
+        cards = research_cards(client, now, pitches)
+    prior = client.zrevrangebyscore(PREFIX + "sent-days",
+                                    "(" + str(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()),
+                                    "-inf", start=0, num=1)
+    previous = read(client, "brief:" + prior[0]).get("projects", {}) if prior else {}
+    today = now.date().isoformat()
+    title = f"<b>Радар проектов · {day_label(today)}</b>"
+    if rows and not any(row[-1] for row in rows):
+        title += "\nСегодня свежих статусов нет. Ниже — последние известные данные."
+    details = [project_line(row, previous.get(row[0]), today=today) for row in rows]
     plans = read(client, "editorial").get("data", {}).get("plans", [])
-    for p in plans[:3]:
-        if p.get("date") == today:
-            blocks.append("<b>В плане на сегодня</b> · " + esc(p["label"], 140))
-    blocks.append(
-        "<i>Выбери дело или тему внизу. Для поста пришли «Мой пример: …». Позже можно написать «мой черновик» или «собери HackerNoon».</i>"
-    )
-    # Fit whole sections. Never truncate inside a Unicode character, an entity or a link.
-    while units("\n\n".join(blocks)) > 4000:
-        details = next(
-            (i for i, b in enumerate(blocks) if "<blockquote expandable>" in b), None
-        )
-        if details is not None and "\n\n" in blocks[details]:
-            blocks[details] = (
-                blocks[details].rsplit("\n\n", 1)[0]
-                + "\nОстальные проекты — по запросу.</blockquote>"
-            )
+    tail = ["<b>Сегодня</b> · " + esc(p["label"], 120) for p in plans[:3] if p.get("date") == today]
+    findings = []
+    for key, item in [(f"pitch{i}", p) for i, p in enumerate(pitches[:2], 1)] + [
+        (k, cards[k]) for k in ("reddit1", "last301") if k in cards
+    ]:
+        label = esc(item["title"], 135)
+        note = item.get("why")
+        body = f"<b>{label}</b>"
+        if note and note.casefold() != item["title"].casefold():
+            body += "\n" + esc(note, 280)
+        link = source_link(item)
+        stamp = calendar.moment(item.get("date") or item.get("edition"))
+        if link:
+            when = (" · " if item.get("date") else " · выпуск ") + stamp if stamp else ""
+            body += "\n" + link + when
+        if key.startswith("pitch") and item.get("action"):
+            body += "\nДля нас · " + esc(item["action"], 160)
+        findings.append(body)
+    if findings:
+        tail.append("<b>Что интересного</b>\n" + "\n\n".join(findings))
+    else:
+        failed = [label for key, label in (("last30", "Last30Days"), ("reddit", "Reddit Radar"))
+                  if read(client, key).get("error")]
+        summary = "Новых материалов для этой сводки пока нет."
+        if failed:
+            summary += " Не удалось проверить " + " и ".join(failed) + "."
+        tail.append("<b>Что интересного</b>\n" + summary)
+    sections = [title, *details, *tail]
+    while units("\n\n".join(sections)) > 4000 and details:
+        # Keep at least the name, status and observation date of every pilot project.
+        fullest = max(range(len(details)), key=lambda i: units(details[i]) if "\n" in details[i] else 0)
+        if "\n" in details[fullest]:
+            details[fullest] = details[fullest].rsplit("\n", 1)[0]
         else:
-            blocks.pop(-2)
-    return "\n\n".join(blocks), pitches
+            details.pop()
+        sections = [title, *details, *tail]
+    return "\n\n".join(sections), pitches
 
 
 def transmit(target, markup, *, edit=None, reply=None, buttons=None, format_id=FORMAT):

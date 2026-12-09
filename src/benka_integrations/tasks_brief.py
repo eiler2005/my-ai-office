@@ -218,15 +218,21 @@ def deliver(client, config, cfg, data, now):
     if previous:
         artifact = json.loads(previous)
     else:
-        text, pitches = render(client, cfg, now, view="status" if manual else "daily", key=data.get("project", ""))
         if manual:
+            text, pitches = render(client, cfg, now, view="status", key=data.get("project", ""))
             text = "<b>Свежая сверка Radar</b>\n\n" + tasks_telegram.html.escape(text[:3500])
+        else:
+            _, pitches = stories(client, now, "daily")
+            rows = tasks_telegram.inventory(client, cfg, now)
+            cards = desk.save_edition(client, cfg, now, pitches, rows=rows)
+            text, pitches = tasks_telegram.compose(client, cfg, now, pitches=pitches, rows=rows, cards=cards)
         artifact = {"text": text, "pitches": pitches, "target": cfg["target"], "format": tasks_telegram.FORMAT}
         if not manual:
-            artifact["buttons"] = desk.buttons(desk.save_edition(client,cfg,now,pitches), day)
+            artifact["buttons"] = desk.buttons(cards, day)
+            artifact["projects"] = {key: project for key, _, project, observed, _ in rows if observed}
         client.set(frozen_key, dumps(artifact), nx=True, ex=90*86400)
         artifact = json.loads(client.get(frozen_key))
-    rich = artifact.get("format") in {"tasks-html-v2", "tasks-html-v3", tasks_telegram.FORMAT}
+    rich = artifact.get("format") in {"tasks-html-v2", "tasks-html-v3", "tasks-html-v4", tasks_telegram.FORMAT}
     transport = tasks_telegram.transmit if rich else None
     if artifact.get("buttons"):
         transport = lambda t, x: tasks_telegram.transmit(t, x, buttons=artifact["buttons"])
@@ -238,12 +244,18 @@ def deliver(client, config, cfg, data, now):
             desk.bind_message(client,day,receipt)
         with client.pipeline(transaction=True) as pipe:
             pipe.set(PREFIX + "message:" + receipt["message_id"], dumps({"pitches": artifact["pitches"]}), ex=30*86400)
+            if not manual:
+                cards = read(client, "desk:edition:" + day)
+                urls = {cards[k]["url"]: now.timestamp() for k in ("reddit1", "last301")
+                        if k in cards and cards[k].get("url")}
+                if urls:
+                    pipe.zadd(PREFIX + "used", urls, nx=True)
+                pipe.zremrangebyscore(PREFIX + "used", "-inf", (now - timedelta(days=14)).timestamp())
             if not manual and artifact["pitches"]:
                 listing = dumps({"pitches": artifact["pitches"]})
                 pipe.set(PREFIX + "list:" + day, listing, ex=30*86400)
                 pipe.set(PREFIX + "latest-list", listing, ex=30*86400)
                 pipe.zadd(PREFIX + "used", {p["url"]: now.timestamp() for p in artifact["pitches"]}, nx=True)
-                pipe.zremrangebyscore(PREFIX + "used", "-inf", (now - timedelta(days=14)).timestamp())
             pipe.execute()
     return receipt
 
@@ -267,9 +279,10 @@ def revise_today(client, config, now):
     markup = client.get(edit_key)
     current = {i["url"]: i for i in read(client, "editorial").get("data", {}).get("items", [])}
     pitches = [current.get(i["url"], i) for i in frozen["pitches"]]
-    keyboard = desk.buttons(desk.save_edition(client,cfg,now,pitches),day)
+    cards = desk.save_edition(client,cfg,now,pitches)
+    keyboard = desk.buttons(cards,day)
     if not markup:
-        content, _ = tasks_telegram.compose(client, cfg, now, pitches=pitches)
+        content, _ = tasks_telegram.compose(client, cfg, now, pitches=pitches, cards=cards)
         client.set(edit_key, content, nx=True, ex=90*86400)
         markup = client.get(edit_key)
     edited = send(client, config, delivery_id=edit_key, target=cfg["target"], text=markup,

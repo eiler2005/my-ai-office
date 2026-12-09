@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import textwrap
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from . import tasks_brief as brief, tasks_sources as sources
@@ -19,7 +20,7 @@ def story_key(value):
     return hashlib.sha256(value.encode()).hexdigest()[:20]
 
 
-def feed_items(client, key, pitches):
+def feed_items(client, key, excluded_urls):
     """Match the research links visible in this issue; don't select an unavailable source."""
     cached = brief.read(client, key)
     if cached.get("error") or not cached.get("success"):
@@ -28,13 +29,45 @@ def feed_items(client, key, pitches):
     return [
         {**i, "edition": data.get("edition", ""), "checked": cached["success"]}
         for i in sources.distinct(
-            data.get("items", []), {x["url"] for x in pitches}, count=3
+            data.get("items", []), excluded_urls, count=3
         )
         if sources.url_key(i.get("url"))
     ]
 
 
-def save_edition(client, cfg, now, pitches):
+def research_cards(client, now, pitches):
+    """Choose findings against the dated cards of confirmed issues."""
+    morning = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    days = client.zrangebyscore(brief.PREFIX + "sent-days",
+                               (morning - timedelta(days=14)).timestamp(),
+                               "(" + str(morning.timestamp()))
+    seen = {sources.url_key(p.get("url")) for p in pitches}
+    editions = set()
+    for day in days:
+        old = client.get(PREFIX + "edition:" + day)
+        if old:
+            for key, card in json.loads(old).items():
+                if key in {"pitch1", "pitch2", "reddit1", "last301"}:
+                    seen.add(sources.url_key(card.get("url")))
+                    editions.add((key, card.get("edition")))
+    cards = {}
+    for feed in ("reddit", "last30"):
+        entries = feed_items(client, feed, seen)
+        if not entries:
+            continue
+        stamp = entries[0]["edition"]
+        day = stamp[:10]
+        earliest = morning.date() if feed == "last30" else (morning - timedelta(days=14)).date()
+        if (not earliest.isoformat() <= day <= morning.date().isoformat()
+                or (feed + "1", stamp) in editions):
+            continue
+        for n, item in enumerate(entries, 1):
+            cards[feed + str(n)] = item
+        seen.add(entries[0]["url"])
+    return cards
+
+
+def save_edition(client, cfg, now, pitches, *, rows=None):
     from .tasks_telegram import inventory
 
     day = now.date().isoformat()
@@ -46,10 +79,9 @@ def save_edition(client, cfg, now, pitches):
         "pitch" + str(n): {**v, "edition": v.get("date") or day}
         for n, v in enumerate(pitches[:2], 1)
     }
-    for feed in ("reddit", "last30"):
-        for n, v in enumerate(feed_items(client, feed, pitches), 1):
-            cards[feed + str(n)] = v
-    rows = inventory(client, cfg, now)
+    cards.update(research_cards(client, now, pitches))
+    if rows is None:
+        rows = inventory(client, cfg, now)
     verified = [row for row in rows if row[-1]]
     open_items = [
         (task.get("due_on") or "9999", name, task, p)
