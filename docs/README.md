@@ -56,7 +56,7 @@ Start from the row that matches why you are here.
 | [Glossary](reference/glossary.md) | Terms that mean something specific here. |
 | [Services](reference/services.md) | All 13 containers, their roles, and their boundaries. |
 | [Schedules](reference/schedules.md) | Every recurring job, and how a schedule becomes a paused cron job. |
-| [Telegram surfaces](reference/telegram-surfaces.md) | What each topic is for, what Benka does there, and where that behaviour is actually defined. |
+| [Telegram surfaces](reference/telegram-surfaces.md) | Topic roles and routing, with sample [channel](reference/telegram-surfaces.md#telegram-digest-layout) and [mailbox](reference/telegram-surfaces.md#mailbox-digest-layout) editions. |
 | [Versions](reference/versions.md) | What every component is pinned to, whether it is current, and how to move a pin. |
 
 ### Migration record

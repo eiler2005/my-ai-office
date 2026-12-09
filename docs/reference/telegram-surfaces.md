@@ -186,30 +186,95 @@ Those describe the retired runtime and are not current.
 - [Schedules](schedules.md) — when each outbound surface receives its post
 - [ADR-0002](../adr/0002-telegram-as-the-operating-surface.md) — why Telegram, and why topics
 
-### Telegram digest layout
+## Digest presentation standards
 
-The Telegram renderer gives each sourced story one place in the edition. It combines
-matching primary post links or identical normalized summaries across editorial selections and
-folders, keeping distinct source links. A channel name precedes its linked arrows, one per post.
-Folders, short items, side notes and watchpoints have distinct section icons. The first screen shows the period once, followed
-by coverage and the lead stories. The full editorial projections remain in the archive.
-Secondary notes fold into expandable quotations. Multipage editions show the page number
-at the bottom. The worker uses the allowlisted delivery journal and the native forum HTML
-transport with previews disabled. A rejected custom emoji falls back to its Unicode glyph.
+| Surface | Reader’s question | Editorial and visual priority |
+| --- | --- | --- |
+| Channel digest | What happened, and where can I read the original? | Frame lead stories in expanded quotes. Bold the short topic label and channel name. Give each source post its own arrow. Fold secondary notes. |
+| Work email | What needs a decision, from whom and by when? | Put all actionable cards first in expanded quotes. Bold the sender and stated deadline. Keep other updates in a plain list. |
+| Personal inbox | What deserves my attention today? | Put explicit requests first under the envelope heading. Keep individual cards light. Fold newsletters and offers into a sender recap. |
 
-The official [BotNews examples](https://t.me/s/BotNews) use short topical headings and
-descriptive inline links. Telegram documents expandable quotations in its
-[HTML formatting reference](https://core.telegram.org/bots/api#html-style) and describes
-the bot owner's Premium eligibility for custom emoji in groups in the
-[Bot API changelog](https://core.telegram.org/bots/api-changelog#february-9-2026).
+All three use native Telegram HTML, readable spacing and a compact time window. Escape all input before adding renderer-owned
+markup. Group complete cards into messages and balance all entities if an oversized card
+spans messages. Use the shared [HTML paginator](../../src/benka_integrations/digest_html.py)
+and run the [digest regression checks](../testing.md#digest-regression-checks) when changing this format.
 
-### Mailbox digest layout
+## Telegram digest layout
 
-Work and personal editions each show the local time window once. After grouping related
-messages, explicit requests appear before informational stories. The full action list stays
-visible even in a busy window. The information section shows up to five stories and counts
-any remainder. Personal promotions, low-signal mail and newsletters with HTML-client notices
-are summarized by sender. An explicit decision request can override a low-signal label.
-Each story appears in one section. The layout uses the existing mailbox excerpts and local
-rules. It sends Telegram HTML through the allowlisted journal and records the confirmed
-message ID. Mail content remains within its assigned worker and forum topic.
+The header names the edition and its window once. The figures below it count active channels
+(with catalog size as the fallback), messages read and posts selected. Several posts can
+contribute to one story, so the selected-post count can exceed the number of story cards.
+
+Lead stories come from the must-read selection. When that selection is empty, the renderer
+promotes up to two stories from the first available group. The remaining stories keep their
+folder headings. Stories with the same primary post URL or identical summaries after case
+and whitespace normalization share one card and retain their distinct source links. Two
+different stories can cite the same supplementary post. A similar topic alone does not merge them.
+
+The following English examples use fictional content and illustrate the Russian production layout.
+
+> 📰 **Channel digest · 11:00–14:00**<br>
+> *4 channels · read: 12 · selected: 5*
+>
+> 👍 **Highlights**<br>
+> 🔹 **Library hours:** The library will open on Saturdays from January. The announcement and the new timetable
+> are separate posts.<br>
+> **City bulletin** ([→](https://example.org/announcement), [→](https://example.org/timetable))
+>
+> 📁 **Local news**<br>
+> 🔹 The museum has published its winter programme.<br>
+> **Museum journal** [→](https://example.org/programme)
+
+Each arrow opens one source post. Optional side notes and watchpoints use expandable quotes.
+A multipart edition carries its page number at the bottom. The worker sends native Telegram
+HTML with link previews disabled. If Telegram explicitly rejects the custom lead emoji, the
+sender retries with its Unicode glyph. The archive retains the fuller editorial sections.
+[Renderer](../../artifacts/telethon-digest/poster.py) · [Telegram HTML](https://core.telegram.org/bots/api#html-style) · [BotNews examples](https://t.me/s/BotNews)
+
+## Mailbox digest layout
+
+Both editions open with the local time window, message count and grouped story count.
+Replies with a matching normalized subject can share one story across thread IDs.
+The card shows the sender, time and summary. Where applicable it includes attachment and
+related-message counts. Each story appears in one section. Empty sections are omitted.
+
+### Work email
+
+> 💼 **Work email · 14:30–16:00 MSK**<br>
+> *Messages: 3 · stories: 2*
+>
+> 🔔 **Action needed**<br>
+> 🔹 **Procurement** · *15:10*<br>
+> Supplier renewal. A decision is needed **by 10 December**.
+> One attachment. One related message.
+>
+> 📌 **For information**<br>
+> 🔹 **IT desk** · *14:45*<br>
+> The guest Wi-Fi instructions have been updated.
+
+An explicit decision request can take priority over a low-signal label. Work-specific rules
+also consider staffing, approval and meeting coordination. The latest excerpt can resolve
+a request whose subject still sounds urgent. All stories classified as actionable are shown.
+Up to five informational stories are printed, followed by a count of the remainder.
+
+### Personal inbox
+
+> 📬 **Personal inbox · 13:00–16:00 MSK**<br>
+> *Messages: 3 · stories: 3*
+>
+> 📌 **For information**<br>
+> 🔹 **City library** · *15:20*<br>
+> The reserved book is ready for collection.
+>
+> 🗞 **Newsletters and background**<br>
+> Stories: 2 · Example shop, Language bulletin
+
+A retail subject such as “40% off today” goes into background. A newsletter whose preview
+only says the mail client cannot display HTML can go there as well. Background shows the
+story count and up to four sender names, with a count of additional senders. An explicit
+request can still lead the edition. With no mail, the header is followed by a single
+empty-window message.
+
+The mailbox renderer uses the existing excerpts and local rules. Each worker sends native
+HTML to its own allowed forum topic and journals the confirmed message ID.
+[Renderer](../../artifacts/agentmail-email/poster.py) · [Digest regression checks](../testing.md#digest-regression-checks)

@@ -134,6 +134,8 @@ The full state machine, including what an operator does with a reconciliation en
 | **LightRAG refresh** | Every 30 min | Indexes the explicitly allowed roots only | Retrieval index |
 | **Wiki maintenance** | Daily 03:15 · weekly Sun 03:30 | Daily reports in dry-run; weekly applies report, archive, topic and overview refresh | Wiki |
 
+For story selection and sample editions, see the [channel digest layout](reference/telegram-surfaces.md#telegram-digest-layout) and [mailbox digest layout](reference/telegram-surfaces.md#mailbox-digest-layout).
+
 The private deployment manifest remains the operational source of truth for which jobs are actually
 enabled and at what minute. This table is the shape, not the switch.
 

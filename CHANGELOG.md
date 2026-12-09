@@ -9,12 +9,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Documented channel and mailbox story selection with three fictional editions and linked the corresponding regression checks.
+
 - Documented the Hermes 1.0.0 upgrade rehearsal, production switch and rollback. Compared
   372 local regressions on each release, including five Monday scheduler-to-queue cases.
 - Added a two-interpreter session and cron restore test. The native contract verifier now
   checks the exact release and commit, including an explicitly selected rehearsal target.
 
 ### Changed
+
+- Deployed distinct channel, work-mail and personal-inbox layouts with native Telegram HTML, bold source lines and shared pagination. Recorded their editorial standards.
 
 - Redesigned work and personal mailbox digests around decisions, deadlines, updates and a compact sender list for background mail. Switched their outbound format to native Telegram HTML.
 

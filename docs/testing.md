@@ -83,6 +83,22 @@ Suites, by functional area:
 | `signals` | [`artifacts/signals-bridge/tests/`](../artifacts/signals-bridge/tests/) | Matching, delivery, state, Last30Days |
 | `wiki` | [`artifacts/wiki-import/tests/`](../artifacts/wiki-import/tests/) | Importer and embeddings |
 
+### Digest regression checks
+
+Run the mail and Telegram suites together after changing either story format:
+
+```sh
+.venv/bin/python scripts/test-hermes.py --suite email --suite telegram
+```
+
+The mail fixtures cover a decision due by a stated date, a resolved decision, retail offers,
+HTML-client notices, repeated threads and attachment counts. The channel fixtures cover
+separate arrows for multiple posts, overlapping source references, duplicate time windows
+and long messages with links and emoji. A read-only replay can check the classification and
+part count for a real window. A scheduled Telegram receipt and a client view provide the
+delivery and display evidence, respectively.
+[Mail fixtures](../artifacts/agentmail-email/tests/test_footer.py) · [Channel fixtures](../artifacts/telethon-digest/tests/test_poster_links.py)
+
 ## Coverage map
 
 Integration modules, and the suite that owns each. Observed **334 passing across 28 test modules on

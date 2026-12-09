@@ -15,6 +15,7 @@ os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test-bot-token")
 os.environ.setdefault("DIGEST_SUPERGROUP_ID", "1")
 os.environ.setdefault("DIGEST_TOPIC_ID", "1")
 
+from benka_integrations.digest_html import _units
 import poster
 from models import DigestDocument, DigestItem, DigestSection, DigestStats, ModelMeta
 
@@ -53,11 +54,11 @@ class PosterLinkTests(unittest.TestCase):
 
         html = poster.render_digest_html(document)
 
-        self.assertIn('AI Channel <a href="https://t.me/c/100/10">→</a>', html)
+        self.assertIn('<b>AI Channel</b> <a href="https://t.me/c/100/10">→</a>', html)
         item = document.sections[0].items[0]
         item.extra_post_urls = [item.post_url, "https://t.me/c/100/11"]
         html = poster.render_digest_html(document)
-        self.assertIn('AI Channel (<a href="https://t.me/c/100/10">→</a>, '
+        self.assertIn('<b>AI Channel</b> (<a href="https://t.me/c/100/10">→</a>, '
                       '<a href="https://t.me/c/100/11">→</a>)', html)
         self.assertEqual(html.count(item.post_url), 1)
         document.sections[0].items.append(DigestItem(
@@ -67,7 +68,15 @@ class PosterLinkTests(unittest.TestCase):
         ))
         self.assertIn("A separate development.", poster.render_digest_html(document))
         self.assertTrue(html.startswith("📰 "))
-        self.assertIn("Главное", html)
+        self.assertIn("Главное</b>\n<blockquote>", html)
+
+    def test_story_emphasis_escapes_channel_and_preserves_input(self):
+        item = DigestItem(channel="A & B", channel_url=None, post_url="",
+                          summary="Поставки: срок < 4 дней.", kind="signal")
+        self.assertEqual(poster._story({"item": item, "sources": {}}),
+                         "🔹 <b>Поставки:</b> срок &lt; 4 дней.\n<b>A &amp; B</b>")
+        self.assertEqual(poster._icon("NEWS"), "🌐")
+        self.assertEqual(poster._icon("other"), "📁")
 
     def test_header_separates_processed_and_selected_post_counts(self) -> None:
         document = DigestDocument(
@@ -134,7 +143,7 @@ class PosterLinkTests(unittest.TestCase):
         self.assertGreater(len(parts), 1)
         for part in parts:
             ET.fromstring("<root>" + part + "</root>")
-            self.assertLessEqual(poster._units(part), 4096)
+            self.assertLessEqual(_units(part), 4096)
         self.assertEqual(sum(p.count("🦊") for p in parts), 1200)
 
 

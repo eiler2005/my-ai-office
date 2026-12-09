@@ -8,10 +8,11 @@ import hashlib
 import os
 import re
 from functools import partial
-from html import escape, unescape
+from html import escape
 from urllib.parse import urlsplit
 
 from benka_integrations import tasks_telegram
+from benka_integrations.digest_html import _apply_part_headers, _split_text
 from benka_integrations.config import load_manifest
 from benka_integrations.delivery import send
 from benka_integrations.queue import connection
@@ -19,8 +20,7 @@ from models import DigestDocument, DigestItem
 
 SUPERGROUP_ID = int(os.environ["DIGEST_SUPERGROUP_ID"])
 TOPIC_ID = int(os.environ["DIGEST_TOPIC_ID"])
-MAX_MSG_LEN = 3900
-FORMAT = "digest-html-v1"
+FORMAT = "digest-html-v2"
 
 
 def _pluralize(count: int, one: str, few: str, many: str) -> str:
@@ -80,14 +80,22 @@ def _story(group):
     sources = []
     for channel, arrows in by_channel.items():
         links = arrows[0] if len(arrows) == 1 else "(" + ", ".join(arrows) + ")"
-        sources.append(f"{escape(_text(channel) or 'Источник')} {links}")
-    summary = ("📌 " if item.pinned else "") + escape(_text(item.summary))
-    return summary + "\n" + (" · ".join(sources) or escape(item.channel))
+        sources.append(f"<b>{escape(_text(channel) or 'Источник')}</b> {links}")
+    text = _text(item.summary)
+    lead, separator, detail = text.partition(": ")
+    if separator and 3 <= len(lead) <= 68 and not re.search(r"[.!?]", lead):
+        summary = f"<b>{escape(lead)}:</b> {escape(detail)}"
+    else:
+        summary = escape(text)
+    marker = "📌" if item.pinned else "🔹"
+    source_line = " · ".join(sources) or f"<b>{escape(_text(item.channel) or 'Источник')}</b>"
+    return f"{marker} {summary}\n{source_line}"
 
 
 def _icon(heading):
-    return {"Главное": tasks_telegram.CUSTOM, "Коротко": "⚡", "На полях": "📝",
-            "За чем следить": "🔭"}.get(heading, "📁")
+    return {"главное": tasks_telegram.CUSTOM, "коротко": "⚡", "на полях": "📝",
+            "за чем следить": "🔭", "news": "🌐", "work": "💼", "fintech": "💳",
+            "startups": "🚀", "investing": "📈"}.get(heading.casefold(), "📁")
 
 
 def render_digest_html(document: DigestDocument) -> str:
@@ -116,6 +124,8 @@ def render_digest_html(document: DigestDocument) -> str:
             link = folder_links.get(heading)
             if link and urlsplit(link).scheme in {"http", "https"}:
                 label = f'<a href="{escape(link, quote=True)}">{label}</a>'
+            if heading == "Главное":
+                stories = [f"<blockquote>{story}</blockquote>" for story in stories]
             blocks.append(f"{_icon(heading)} <b>{label}</b>\n{stories[0]}")
             blocks.extend(stories[1:])
     seen = {summary for group in groups for summary in group["summaries"]}
@@ -134,62 +144,6 @@ def render_digest_html(document: DigestDocument) -> str:
             body = "\n".join(lines)
             blocks.append(f"{_icon(heading)} <b>{heading}</b>\n<blockquote expandable>{body}</blockquote>")
     return "\n\n".join(blocks)
-
-
-def _units(markup):
-    plain = unescape(re.sub(r"<[^>]*>", "", markup))
-    return len(plain.encode("utf-16-le")) // 2
-
-
-def _split_text(text):
-    chunks = []
-    current = ""
-    for block in text.split("\n\n"):
-        if _units(block) > MAX_MSG_LEN:
-            if current:
-                chunks.append(current)
-                current = ""
-            chunks.extend(_split_long_block(block))
-            continue
-        combined = current + "\n\n" + block if current else block
-        if _units(combined) > MAX_MSG_LEN:
-            chunks.append(current)
-            current = block
-        else:
-            current = combined
-    if current:
-        chunks.append(current)
-    return chunks
-
-
-def _split_long_block(block):
-    # Tokenize only our own escaped markup; close and reopen active entities.
-    opened, chunks, parts = [], [], []
-    size = 0
-    for token in re.findall(r"<[^>]+>|&[^;\s]+;|.", block, re.S):
-        if token.startswith("<"):
-            if token.startswith("</"):
-                opened.pop()
-            else:
-                tag = token[1:-1].split()[0]
-                opened.append((token, f"</{tag}>"))
-        else:
-            width = len(unescape(token).encode("utf-16-le")) // 2
-            if size + width > MAX_MSG_LEN:
-                chunks.append("".join(parts + [end for _, end in reversed(opened)]))
-                parts = [start for start, _ in opened]
-                size = 0
-            size += width
-        parts.append(token)
-    if size:
-        chunks.append("".join(parts))
-    return chunks
-
-
-def _apply_part_headers(chunks):
-    if len(chunks) < 2:
-        return chunks
-    return [f"{chunk}\n\n<i>{idx}/{len(chunks)}</i>" for idx, chunk in enumerate(chunks, 1)]
 
 
 async def post_digest(document: DigestDocument) -> bool:

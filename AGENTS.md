@@ -30,3 +30,5 @@ If a local `LEAN-CTX.md` is added later, follow it as the detailed lean-ctx rule
   task.
 - Use explicit git staging only; do not use `git add .`, `git add -A`, `git add --all`, or
   `git commit -a`.
+
+- For channel digests and mailbox briefs, follow the [per-surface presentation standards](docs/reference/telegram-surfaces.md#digest-presentation-standards).

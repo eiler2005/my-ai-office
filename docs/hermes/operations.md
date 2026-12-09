@@ -409,3 +409,13 @@ environment, verify the resolved image, then recreate only `worker-email-persona
 `worker-email-work` with `--no-deps`. Preserve current cursors and delivery receipts.
 When moving the shared runtime forward, include the renderer changes and retire this
 override after checking both mailbox windows.
+
+### Per-surface digest styling (2026-12-09)
+
+The Telegram worker now uses `benka-hermes:telethon-digest-7ff8b834c1af`; the two mailbox
+workers use `benka-hermes:agentmail-email-7ff8b834c1af`. The two images retain their own
+previous runtime bases. Restore the respective previous image overrides from the preceding
+rollout records to roll back this style change. Recreate only the corresponding workers
+with the private production Compose environment and `--no-deps`. The release kept a
+checksummed cold snapshot of their state. The offline image checks, read-only replay of
+both mail windows and forum membership check passed.

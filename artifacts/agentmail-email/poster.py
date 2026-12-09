@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 import aiohttp
 
+from benka_integrations.digest_html import _apply_part_headers, _split_text
 from models import DigestPrepResult, EmailEvent, ModelMeta, PollPrepResult
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,6 @@ INTERVAL_TITLE = os.environ.get("EMAIL_DIGEST_INTERVAL_TITLE", "Regular digest")
 EDITORIAL_TITLE = os.environ.get("EMAIL_DIGEST_EDITORIAL_TITLE", "Evening editorial").strip() or "Evening editorial"
 
 BASE_URL = f"https://api.telegram.org/bot{BOT_TOKEN}"
-MAX_MSG_LEN = 3900
 
 _ALLOWED_TAGS = {"b", "strong", "i", "em", "u", "ins", "s", "strike", "del", "code", "pre"}
 _TAG_RE = re.compile(r"<(/?)(\w+)([^>]*)>", re.IGNORECASE)
@@ -917,7 +917,17 @@ def _story_line(message: dict, *, topic_name: str = "") -> list[str]:
     if message.get("has_attachments"):
         attachment = f" Вложения: {int(message.get('attachment_count') or 0)}."
     repeat_suffix = _story_repeat_suffix(message)
-    return [f"• {timestamp} — <b>{escape(sender)}</b> — {escape(summary)}{escape(attachment)}{escape(repeat_suffix)}"]
+    # Match the full date so numeric deadlines keep their month and year.
+    body = escape(summary)
+    body = _DEADLINE.sub(r"<b>\g<0></b>", body)
+    return [f"🔹 <b>{escape(sender)}</b> · <i>{timestamp}</i>",
+            f"{body}{escape(attachment)}{escape(repeat_suffix)}"]
+
+
+_DEADLINE = re.compile(
+    r"\bдо\s+(?:\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?|"
+    r"\d{1,2}(?:-?го)?\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|"
+    r"сентября|октября|ноября|декабря)(?:\s+\d{4}(?:\s+года)?)?)(?:\s+включительно)?\b", re.I)
 
 
 _DECISION = re.compile(
@@ -974,7 +984,8 @@ def render_mailbox_digest(
     if not stories:
         return "\n".join([*lines, "", "Новых писем за это окно не было."])
 
-    for bucket, heading in [("action", "🔔 <b>Нужно реагировать</b>"),
+    action_heading = "🔔 <b>Нужно реагировать</b>" if work else "✉️ <b>Требует внимания</b>"
+    for bucket, heading in [("action", action_heading),
                             ("info", "📌 <b>Для информации</b>")]:
         items = groups[bucket]
         if not items:
@@ -982,7 +993,8 @@ def render_mailbox_digest(
         lines.extend(["", heading])
         visible = items if bucket == "action" else items[:5]
         for message in visible:
-            lines.extend(_story_line(message, topic_name=topic_name))
+            card = "\n".join(_story_line(message, topic_name=topic_name))
+            lines.append(f"<blockquote>{card}</blockquote>" if work and bucket == "action" else card)
             lines.append("")
         if len(items) > len(visible):
             lines.append(f"<i>Других информационных сюжетов: {len(items) - len(visible)}.</i>")
@@ -992,41 +1004,9 @@ def render_mailbox_digest(
         names = list(dict.fromkeys(_normalize_sender_text(m.get("sender_display")) for m in background))
         senders = ", ".join(escape(name) for name in names[:4])
         more = f" и ещё {len(names) - 4}" if len(names) > 4 else ""
-        lines.extend(["", "🗞 <b>Рассылки и фон</b>", f"Сюжетов: {len(background)} · {senders}{more}"])
+        background_heading = "📎 <b>Прочая переписка</b>" if work else "🗞 <b>Рассылки и фон</b>"
+        lines.extend(["", background_heading, f"<blockquote expandable>Сюжетов: {len(background)} · {senders}{more}</blockquote>"])
     return "\n".join(lines).replace("\n\n\n", "\n\n").strip()
-
-
-def _split_text(text: str) -> list[str]:
-    if len(text.encode("utf-16-le")) // 2 <= MAX_MSG_LEN:
-        return [text]
-
-    chunks: list[str] = []
-    current = ""
-    for paragraph in text.split("\n\n"):
-        block = paragraph + "\n\n"
-        if len(block) > MAX_MSG_LEN:
-            if current:
-                chunks.append(current.strip())
-                current = ""
-            for start in range(0, len(block), MAX_MSG_LEN):
-                chunks.append(block[start : start + MAX_MSG_LEN].strip())
-            continue
-        if len((current + block).encode("utf-16-le")) // 2 > MAX_MSG_LEN:
-            if current:
-                chunks.append(current.strip())
-            current = block
-        else:
-            current += block
-    if current.strip():
-        chunks.append(current.strip())
-    return chunks
-
-
-def _apply_part_headers(chunks: list[str]) -> list[str]:
-    if len(chunks) <= 1:
-        return chunks
-    total = len(chunks)
-    return [f"<b>Часть {idx}/{total}</b>\n\n{chunk}" for idx, chunk in enumerate(chunks, start=1)]
 
 
 async def post_html_message(text: str) -> bool:
@@ -1041,7 +1021,7 @@ async def post_html_message(text: str) -> bool:
     config = load_manifest()
     target = f"telegram:{SUPERGROUP_ID}:{TOPIC_ID}"
     client = connection(config)
-    format_id = "mail-html-v1"
+    format_id = "mail-html-v2"
     for chunk in _apply_part_headers(_split_text(text)):
         digest = hashlib.sha256(chunk.encode()).hexdigest()
         identity = f"{os.environ['BENKA_RUN_ID']}:{target}:{digest}"
