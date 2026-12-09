@@ -21,6 +21,7 @@ Every recurring job in one table. All times are **`Europe/Moscow`**.
 | Last30Days | 07:00 | The enabled research preset; the second stays available on request | `last30daysTrend` |
 | Project and editorial poll | 09:15 daily | Four registered projects, saved research and private editorial plans | Private worker cache |
 | Personal tasks brief | 09:30 daily | One Russian brief, including quiet mornings and source outages | Personal `tasks` topic |
+| [Daily AI briefing](../hermes/ai-daily.md) | 10:00 daily when enabled | One fixed 24-hour evidence window | Dedicated personal forum topic |
 | Personal mail briefing | 08:00, 13:00, 16:00, 20:00 | Morning / interval / editorial summaries | `inbox-email` |
 | Telegram Digest | 08:00, 11:00, 14:00, 17:00, 21:00 | A digest run with its slot and `digest_type` preserved | `telegram-digest` |
 | Work mail briefing | 8 slots, 08:30–19:00 | Work-only summaries with forwarded-sender resolution and triage | `work-email` |
@@ -40,6 +41,7 @@ page.
 08:30  work mail briefing begins
 09:15  project and editorial poll
 09:30  personal tasks brief
+10:00  daily AI briefing (opt-in)
 11:00  Telegram Digest
 13:00  personal mail briefing
 14:00  Telegram Digest
@@ -89,6 +91,8 @@ of script-only jobs.
 - `email.personal` / `email.work` — `enabled`, `stream`, `group`, `inbox_ref`, `poll_schedule`, and
   `slots` with `time` and `digest_type`
 - `telegram` — `enabled`, `domain`, `slots`
+- `ai_daily` — optional `enabled: true`, derived in production from the private Telethon catalog.
+  The registry never contains the Telegram topic ID.
 - `signals` — list of `enabled`, `domain`, `ruleset_id`, `schedule`
 - `last30days` — list of `enabled`, `domain`, `preset_id`, `schedule`
 - `maintenance` — list of `enabled`, `domain`, `action` (`wiki-daily` / `wiki-weekly` / `rag-scan`),

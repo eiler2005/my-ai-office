@@ -41,6 +41,7 @@ unmatched route gets no tools at all.
 | **inbox-email** | Outbound | — | Posts scheduled personal-mail briefings, 4×/day | Post raw email bodies |
 | **work-email** | Outbound | — | Posts work briefings with the original sender resolved from forwarded mail and actionable/informational triage, 8 slots | Mix work and personal state; post raw bodies |
 | **telegram-digest** | Outbound | — | Posts the channel digest 5×/day: scored, deduplicated, category-balanced, source-linked | Choose its own destination; publish without a confirmed receipt |
+| **Daily AI briefing** | Outbound | — | Posts an opt-in 10:00 edition in its own personal topic, with up to 12 timely developments | Reuse the general digest's cursors, infer a topic from the job, or fill an empty edition |
 | **signals** | Outbound | — | Posts matched, time-sensitive alerts from configured rules, every 5 min | Forward every source event; call a model when no rule fired |
 | **last30daysTrend** | Outbound | — | Posts the daily research digest at 07:00 | Suppress the whole run because one source failed |
 | **inbox / tasks / approvals / system / rag-log** | Both | Operational dialogue | Ops commands, task lifecycle, approval requests, deploy and health notes, retrieval observability | Store sensitive payloads in memory — the approval *outcome* is kept, not the payload |
@@ -191,10 +192,11 @@ Those describe the retired runtime and are not current.
 | Surface | Reader’s question | Editorial and visual priority |
 | --- | --- | --- |
 | Channel digest | What happened, and where can I read the original? | Frame lead stories in expanded quotes. Bold the short topic label and channel name. Give each source post its own arrow. Fold secondary notes. |
+| Daily AI briefing | What materially changed in AI in the past 24 hours? | Group source-linked stories into non-empty rubrics. Tag the event's region, show partial coverage, and distinguish material updates and forecasts. |
 | Work email | What needs a decision, from whom and by when? | Put all actionable cards first in expanded quotes. Bold the sender and stated deadline. Keep other updates in a plain list. |
 | Personal inbox | What deserves my attention today? | Put explicit requests first under the envelope heading. Keep individual cards light. Fold newsletters and offers into a sender recap. |
 
-All three use native Telegram HTML, readable spacing and a compact time window. Escape all input before adding renderer-owned
+All editions use native Telegram HTML, readable spacing and a compact time window. Escape all input before adding renderer-owned
 markup. Group complete cards into messages and balance all entities if an oversized card
 spans messages. Use the shared [HTML paginator](../../src/benka_integrations/digest_html.py)
 and run the [digest regression checks](../testing.md#digest-regression-checks) when changing this format.
@@ -230,6 +232,23 @@ A multipart edition carries its page number at the bottom. The worker sends nati
 HTML with link previews disabled. If Telegram explicitly rejects the custom lead emoji, the
 sender retries with its Unicode glyph. The archive retains the fuller editorial sections.
 [Renderer](../../artifacts/telethon-digest/poster.py) · [Telegram HTML](https://core.telegram.org/bots/api#html-style) · [BotNews examples](https://t.me/s/BotNews)
+
+## Daily AI digest layout
+
+The header names the edition and its 24-hour Moscow time window, followed by coverage and selected
+source counts. Each story has a short bold headline, an event-region label, one to three sentences,
+and clickable source arrows. The two lead stories may use expanded quotes. Publish only non-empty
+rubrics. A previously confirmed story requires a new material development that the card states in a
+separate update line. Forecasts are attributed and conditional.
+
+In **AI Digest**, put documented real applications first and label their maturity. A learning
+card pairs one named resource with an exercise. The final optional block gives the author one
+testable post idea, the measurement and a source arrow. Keep these recommendations in the private
+topic and omit repeated lessons, previously proposed experiments and empty headings.
+
+The dedicated topic is set by the approved private catalog and Telegram worker allowlist. It does
+not inherit an inbound interaction role or use the general channel digest's topic. See the
+[AI briefing design and procedure](../hermes/ai-daily.md).
 
 ## Mailbox digest layout
 

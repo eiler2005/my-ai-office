@@ -126,6 +126,7 @@ The full state machine, including what an operator does with a reconciliation en
 | **Personal inbox** | Poll every 5 min; digests at 08, 13, 16, 20 | Deduplicated mini-batches, then morning / interval / editorial summaries | `inbox-email` |
 | **Work inbox** | Poll every 5 min; 8 slots, 08:30–19:00 | Resolves the original sender inside forwarded mail; splits actionable from informational | `work-email` |
 | **Telegram Digest** | 08, 11, 14, 17, 21 | Reads the approved channel catalog, scores, dedupes, balances categories, renders with source links | `telegram-digest` |
+| **[Daily AI briefing](hermes/ai-daily.md)** | 10:00 daily when enabled | Selects up to 12 distinct AI developments from a fixed 24-hour window and cites the evidence | Dedicated personal forum topic |
 | **Signals** | Every 5 min | Deterministic rules over configured mail and Telegram sources; a model runs only when a rule fires | `signals` |
 | **Last30Days** | 07:00 | `Personal Feed` or `Platform Pulse` across Reddit, HN, GitHub, X, Bluesky, YouTube, Polymarket, web | `last30daysTrend` |
 | **Knowledge capture** | An explicit save or a forwarded link | Source-backed wiki artifact, then indexing | Wiki, then the retrieval index |

@@ -218,6 +218,7 @@ services:
       - "${BENKA_STATE_ROOT:?}/data/telethon/state:/app/state"
       - "${BENKA_STATE_ROOT:?}/data/telethon/sessions:/app/sessions"
       - "${BENKA_STATE_ROOT:?}/data/vault/personal:/app/obsidian"
+      - "${BENKA_STATE_ROOT:?}/data/signals/state/last30days:/sources/last30:ro"
       - "${BENKA_STATE_ROOT:?}/runtime/gateway/hermes:/state/hermes:ro"
       - "${BENKA_STATE_ROOT:?}/data/worker/telegram:/state"
     depends_on: [redis, gateway, lightrag]

@@ -21,6 +21,7 @@ Start from the row that matches why you are here.
 | [Architecture](architecture.md) | Layered business and agent architecture, runtime boundaries, production topology, queue and delivery semantics, models, knowledge, interfaces, recovery. |
 | [TradingView author subscriptions](tradingview-signals-design.md) | Signals rules for new CR and Si ideas, quarterly contracts, chart delivery and recovery. |
 | [Daily tasks brief on Hermes](hermes/tasks-brief.md) | 09:30 personal brief, project polling, writing ideas from existing research, optional dated routines and pilot verification. |
+| [Daily AI briefing on Hermes](hermes/ai-daily.md) | 10:00 source-linked AI edition, fixed pilot windows, coverage rules, and opt-in operations. |
 | [Workflows](workflows.md) | The interactive and background paths traced end to end, plus the catalogue of what runs on each. |
 | [Reliability](reliability.md) | Slot identity, the pending list, delivery receipts, and reconciliation — with the incidents that exercised them. |
 | [Knowledge](knowledge.md) | The five memory layers, why capture is explicit, and how grounded search works. |

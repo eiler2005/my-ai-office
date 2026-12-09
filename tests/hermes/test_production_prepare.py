@@ -22,7 +22,9 @@ from pathlib import Path
 import pytest
 
 from benka_integrations.config import digest
-from benka_integrations.production import _copy_tree, _delivery_targets, prepare, refresh_schedules
+from benka_integrations.production import (
+    _copy_tree, _delivery_targets, _telegram_worker_delivery_targets, prepare, refresh_schedules,
+)
 
 SHA = "a" * 64
 CHAT = "-1003592370241"
@@ -204,6 +206,53 @@ def test_the_prepared_allowlist_covers_every_publishing_worker(snapshot, destina
         assert f"telegram:{CHAT}:{topic}" in targets, f"topic {topic} missing"
 
 
+def test_ai_daily_is_absent_by_default_and_gets_a_telegram_only_target_when_opted_in(snapshot, destination):
+    prepare(snapshot, destination, snapshot_sha256=SHA)
+    private = destination / "private"
+    targets = _delivery_targets(private)
+    assert _telegram_worker_delivery_targets(private, targets) == targets
+    schedules = json.loads((private / "manifests/schedules.json").read_text())
+    assert "telegram-ai-daily" not in schedules["jobs"]
+
+    catalog = private / "config/telethon/config.json"
+    settings = json.loads(catalog.read_text())
+    settings["ai_daily"] = {"enabled": True, "topic_id": 421}
+    catalog.write_text(json.dumps(settings))
+    assert set(_telegram_worker_delivery_targets(private, targets)) - set(targets) == {f"telegram:{CHAT}:421"}
+    assert _delivery_targets(private) == targets
+
+
+@pytest.mark.parametrize("topic, env_topic, message", [
+    (126, None, "own Telegram topic"),
+    (421, 999, "disagrees"),
+    (True, None, "positive topic_id"),
+])
+def test_ai_daily_requires_an_unambiguous_dedicated_target(snapshot, destination, topic, env_topic, message):
+    prepare(snapshot, destination, snapshot_sha256=SHA)
+    private = destination / "private"
+    catalog = private / "config/telethon/config.json"
+    settings = json.loads(catalog.read_text())
+    settings["ai_daily"] = {"enabled": True, "topic_id": topic}
+    catalog.write_text(json.dumps(settings))
+    if env_topic:
+        with (private / "bridges/telethon.env").open("a") as stream:
+            stream.write(f"AI_DAILY_DIGEST_TOPIC_ID={env_topic}\n")
+    with pytest.raises(ValueError, match=message):
+        _telegram_worker_delivery_targets(private, _delivery_targets(private))
+
+
+def test_preparing_from_a_reviewed_ai_daily_opt_in_creates_a_paused_job(snapshot, destination):
+    path = snapshot / "config/telethon/config.json"
+    settings = json.loads(path.read_text())
+    settings["ai_daily"] = {"enabled": True, "topic_id": 421}
+    path.write_text(json.dumps(settings))
+    prepare(snapshot, destination, snapshot_sha256=SHA)
+    schedules = json.loads((destination / "private/manifests/schedules.json").read_text())
+    assert schedules["mode"] == "standby"
+    assert schedules["jobs"]["telegram-ai-daily"]["payload"] == {"job_type": "ai_daily"}
+    assert str(421) not in json.dumps(schedules["jobs"]["telegram-ai-daily"])
+
+
 def test_the_report_describes_what_was_built(snapshot, destination):
     report = prepare(snapshot, destination, snapshot_sha256=SHA)
     assert report["snapshot_sha256"] == SHA
@@ -292,6 +341,26 @@ def test_a_refresh_reaches_the_running_runtime(active, snapshot):
     assert (runtime / "activation/schedules.json").read_text() == (
         active / "private/activation/schedules.json").read_text()
     assert (runtime / "schedules.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_refresh_preserves_the_active_ai_daily_choice_not_the_old_snapshot(active, snapshot):
+    current = active / "private/config/telethon/config.json"
+    settings = json.loads(current.read_text())
+    settings["ai_daily"] = {"enabled": True, "topic_id": 421}
+    current.write_text(json.dumps(settings))
+    path = active / "private/manifests/schedules.json"
+    before = json.loads(path.read_text())["jobs"]
+    refresh_schedules(snapshot, active)
+    after = json.loads(path.read_text())["jobs"]
+    assert after.pop("telegram-ai-daily")["schedule"] == "0 10 * * *"
+    assert after == before
+
+    # A subsequent refresh must not re-enable a rollout rolled back in place.
+    (snapshot / "config/telethon/config.json").write_text(current.read_text())
+    settings["ai_daily"]["enabled"] = False
+    current.write_text(json.dumps(settings))
+    refresh_schedules(snapshot, active)
+    assert json.loads(path.read_text())["jobs"] == before
 
 
 def test_a_refresh_reports_the_counts_it_wrote(active, snapshot):

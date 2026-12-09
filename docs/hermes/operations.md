@@ -278,6 +278,8 @@ The private reviewed-source JSON consumed by `jobs-prepare` contains:
 - `email.personal` and `email.work`: `enabled`, `stream`, `group`, `inbox_ref`, `poll_schedule`, and
   `slots` with `time` and `digest_type`;
 - `telegram`: `enabled`, `domain`, `slots`;
+- `ai_daily`: optional `enabled: true`, taken from the private Telethon catalog in production.
+  See the [standalone enable, pilot, and rollback procedure](ai-daily.md#enable-or-roll-back).
 - `signals`: a list of `enabled`, `domain`, `ruleset_id`, `schedule`;
 - `last30days`: a list of `enabled`, `domain`, `preset_id`, `schedule`;
 - `maintenance`: a list of `enabled`, `domain`, `action` (`wiki-daily` / `wiki-weekly` / `rag-scan`),

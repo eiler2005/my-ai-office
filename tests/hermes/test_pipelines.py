@@ -9,8 +9,10 @@ place the child's output lands, so its name and mode are what keep one domain's
 runtime output out of reach.
 """
 import hashlib
+import io
 import json
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -145,3 +147,75 @@ def test_a_failing_pipeline_raises_without_quoting_the_child(config, monkeypatch
 
 def test_a_successful_run_reports_success(config, ran):
     assert pipelines.execute(config, {"run_id": "r1"}) == {"ok": True}
+
+
+@pytest.mark.parametrize("dry_run, operation", [("0", "send"), ("1", "poll")])
+def test_ai_daily_requires_send_except_for_an_explicit_preview(config, ran, monkeypatch, dry_run, operation):
+    asked = []
+    monkeypatch.setattr(pipelines, "require_active", lambda cfg, value: asked.append(value))
+    config["worker"]["pipeline"] = "telegram"
+    pipelines.execute(config, {"run_id": "fixture", "job_type": "ai_daily", "mode": "pilot",
+                               "window_end": "2026-12-09T15:40:00+03:00", "dry_run": dry_run})
+    assert asked == [operation]
+    assert len(ran) == 1
+
+
+@pytest.mark.parametrize("dry_run, enabled, status", [
+    ("0", True, "confirmed"), ("1", True, "dry_run"),
+    ("0", False, None), ("1", False, None),
+    ("0", True, "degraded"), ("1", True, "degraded"),
+])
+def test_ai_daily_passes_canonical_inputs_without_consulting_the_channel_digest(
+        config, monkeypatch, capsys, dry_run, enabled, status):
+    from benka_integrations import queue
+
+    config["worker"]["pipeline"] = "telegram"
+    config["enabled_operations"] += ["worker", "send"]
+    catalog = {"ai_daily": {"enabled": enabled, "topic_id": 421}}
+    data = {"run_id": "fixture", "job_type": "ai_daily", "mode": "pilot",
+            "window_end": "2026-12-09T15:40:00+03:00", "dry_run": dry_run,
+            "topic_id": 999}
+    calls = []
+
+    async def edition(request, selected_catalog):
+        calls.append((request, selected_catalog))
+        if status == "degraded":
+            return {"status": status, "edition_id": "pilot", "message_ids": [],
+                    "reason": "incomplete_telegram_read"}
+        return {"status": status, "edition_id": "pilot",
+                "message_ids": ["7"] if status == "confirmed" else [], "preview": CHILD_OUTPUT_MARKER}
+
+    modules = {"digest_worker": SimpleNamespace(load_config=lambda: catalog),
+               "ai_daily": SimpleNamespace(run_ai_daily=edition)}
+    monkeypatch.setattr(pipelines, "importlib", SimpleNamespace(import_module=modules.__getitem__))
+    monkeypatch.setattr(pipelines.sys, "argv", ["pipelines", "telegram"])
+    monkeypatch.setattr(pipelines.sys, "stdin", io.StringIO(json.dumps(data)))
+    monkeypatch.setattr(pipelines.sys, "path", list(pipelines.sys.path))
+    monkeypatch.setenv("BENKA_RUN_ID", "untouched-worker-run")
+    monkeypatch.setattr(pipelines, "load_manifest", lambda: config)
+    monkeypatch.setattr(queue, "connection", lambda cfg: None)
+
+    if not enabled:
+        with pytest.raises(PermissionError, match="not enabled"):
+            pipelines.main()
+        assert not calls
+        return
+    if status == "degraded" and dry_run == "0":
+        with pytest.raises(RuntimeError, match="publication coverage"):
+            pipelines.main()
+    else:
+        pipelines.main()
+
+    assert calls == [({"job_type": "ai_daily", "mode": "pilot",
+                       "window_end": data["window_end"], "dry_run": dry_run == "1"}, catalog)]
+    record = json.loads(capsys.readouterr().out)
+    assert record["edition_id"] == "pilot"
+    assert record["status"] == status
+    if status == "degraded":
+        assert record["reason"] == "incomplete_telegram_read"
+        assert record["message_ids"] == []
+    elif dry_run == "1":
+        assert record["preview"] == CHILD_OUTPUT_MARKER
+    else:
+        assert "preview" not in record
+        assert record["message_ids"] == ["7"]

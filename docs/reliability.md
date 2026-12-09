@@ -60,6 +60,10 @@ This is what makes a restart safe. A container that comes back up and finds its 
 missed slot does not get to decide whether to run it; the dedupe key answers that. It also means a
 manual trigger for a slot that already ran is refused rather than duplicated.
 
+The [daily AI briefing](hermes/ai-daily.md) binds the end of its evidence window to that durable
+slot identity. New gateway images retain the exact timestamp in the queue. With an older gateway,
+the worker checks candidates against the hashed run identifier and refuses an ambiguous cutoff.
+
 ### 2. The pending list — interrupted work stays visible
 
 A job claimed through a consumer group enters Redis's pending entries list and stays there until it
@@ -85,6 +89,10 @@ protection.
 **A successful exit code is not a delivery.** This is stated in the code, in the runbook, and here,
 because it is the assumption that produces duplicates when it goes unexamined: the process exited
 zero, therefore the message was sent.
+
+For the daily AI edition, the worker preserves the exact HTML parts before attempting delivery.
+Per-part receipts are keyed to the edition window and target, not a new operator request ID. An
+empty or degraded result without message IDs is not a publication.
 
 ### 4. Reconciliation — uncertainty is a state, not an error
 

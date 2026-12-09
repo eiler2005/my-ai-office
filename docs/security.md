@@ -87,6 +87,11 @@ This is the specific defence against prompt injection reaching an outbound chann
 email or channel post cannot redirect output, because the destination was never the model's to
 choose. The worst case is a wrong message in the right private topic.
 
+The [daily AI briefing](hermes/ai-daily.md) adds its exact forum topic only to the Telegram worker's
+allowlist. Neither the queue nor the editorial model receives authority to choose that target. The
+reader uses approved broadcasts, not personal chats, and supplements them only with a read-only
+Last30Days state directory.
+
 ### 6. Data provenance
 
 Captures record their source metadata. Raw evidence, editable wiki artifacts, retrieval indexes, and

@@ -1,15 +1,18 @@
 """Compatible Redis stream envelopes with atomic slot de-duplication."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import hashlib
 import json
 import os
 import socket
 import time
+from zoneinfo import ZoneInfo
 
 import redis
 
 from .config import credential, require_active
+from .job_registry import AI_DAILY_JOB, AI_DAILY_SCHEDULE
 
 ENQUEUE = """
 local prior = redis.call('GET', KEYS[2])
@@ -24,6 +27,56 @@ def connection(config):
     return redis.Redis.from_url(credential(config, "redis", "REDIS_URL"), decode_responses=True)
 
 
+def _slot_key(job: str, slot: str) -> str:
+    return hashlib.sha256(f"{job}\0{slot}".encode()).hexdigest()
+
+
+def _aware_cutoff(value) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("AI Daily cutoff must be an aware ISO timestamp")
+    cutoff = datetime.fromisoformat(value)
+    if cutoff.utcoffset() is None:
+        raise ValueError("AI Daily cutoff must be an aware ISO timestamp")
+    return cutoff
+
+
+def _ai_daily_identity_matches(data, slot: str) -> bool:
+    return data.get("run_id") == "hermes-" + _slot_key(AI_DAILY_JOB, slot)[:24]
+
+
+def ai_daily_request(data: dict) -> dict:
+    """Derive the editorial cutoff from the durable queue envelope, never worker time."""
+    moscow = ZoneInfo("Europe/Moscow")
+    mode = data.get("mode", "scheduled")
+    if mode == "pilot":
+        if "scheduled_for" in data or data.get("dry_run") not in {"0", "1"}:
+            raise ValueError("AI Daily pilot requires an explicit preview or send mode")
+        window_end = _aware_cutoff(data.get("window_end"))
+        dry_run = data["dry_run"] == "1"
+    elif mode == "scheduled":
+        if {"mode", "dry_run", "window_end"} & data.keys():
+            raise ValueError("AI Daily scheduled jobs cannot override editorial inputs")
+        if "scheduled_for" in data:
+            slot = data["scheduled_for"]
+        else:
+            from .schedules import slot_for
+            # Older gateway images did not record scheduled_for. Derive only
+            # candidates and verify the original slot identity, even when enqueue
+            # crossed 10:00 after the native tick had already determined the slot.
+            requested_at = datetime.fromtimestamp(int(data["requested_at"]), moscow)
+            candidate = slot_for(AI_DAILY_SCHEDULE, requested_at)
+            previous = (datetime.fromisoformat(candidate) - timedelta(days=1)).isoformat()
+            slot = candidate if _ai_daily_identity_matches(data, candidate) else previous
+        window_end = _aware_cutoff(slot).astimezone(moscow)
+        if ((window_end.hour, window_end.minute, window_end.second, window_end.microsecond) != (10, 0, 0, 0)
+                or slot != window_end.isoformat() or not _ai_daily_identity_matches(data, slot)):
+            raise ValueError("AI Daily scheduled slot does not match the queue identity")
+        dry_run = False
+    else:
+        raise ValueError("Unknown AI Daily mode")
+    return {"job_type": "ai_daily", "mode": mode, "window_end": window_end.isoformat(), "dry_run": dry_run}
+
+
 def enqueue(client, config, job: str, slot: str, fields: dict | None = None):
     require_active(config, "enqueue")
     spec = config["jobs"][job]
@@ -33,10 +86,17 @@ def enqueue(client, config, job: str, slot: str, fields: dict | None = None):
         if set(fields) - set(spec.get("allowed_fields", [])):
             raise ValueError("Job payload contains unapproved fields")
         payload.update(fields)
-    slot_key = hashlib.sha256(f"{job}\0{slot}".encode()).hexdigest()
+    slot_key = _slot_key(job, slot)
     payload.update(run_id=f"hermes-{slot_key[:24]}", requested_at=str(int(time.time())), requested_by="hermes")
     if job in {"tasks-poll", "tasks-brief"} and not slot.startswith("manual:"):
         payload["scheduled_for"] = slot
+    if job == AI_DAILY_JOB:
+        if slot.startswith("manual:"):
+            if not slot.removeprefix("manual:") or payload.get("mode") != "pilot":
+                raise ValueError("AI Daily manual runs must use the pilot mode and a stable request ID")
+        else:
+            payload["scheduled_for"] = slot
+        ai_daily_request(payload)
     args = [str(spec.get("dedupe_seconds", 90 * 86400))]
     for key, value in payload.items():
         args.extend((key, str(value)))

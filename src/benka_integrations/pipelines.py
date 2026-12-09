@@ -18,7 +18,10 @@ SERVICES = {"email": "agentmail-email", "telegram": "telethon-digest",
 
 def execute(config, data):
     service = config["worker"]["pipeline"]
-    if service in {"tasks-poll", "tasks-brief"}:
+    if service == "telegram" and data.get("job_type") == "ai_daily":
+        from .queue import ai_daily_request
+        operation = "poll" if ai_daily_request(data)["dry_run"] else "send"
+    elif service in {"tasks-poll", "tasks-brief"}:
         operation = "poll" if service == "tasks-poll" else "send"
     else:
         operation = "poll" if service in SERVICES else "wiki_write" if data.get("action", "").startswith("wiki-") else "index"
@@ -62,6 +65,25 @@ def main():
         upload(config, client, mapped_rag_path(config, data["file_path"]))
         return
     sys.path.insert(0, str(root / SERVICES[service]))
+    if service == "telegram" and data.get("job_type") == "ai_daily":
+        from .queue import ai_daily_request
+        request = ai_daily_request(data)
+        require_active(config, "poll" if request["dry_run"] else "send")
+        worker = importlib.import_module("digest_worker")
+        catalog = worker.load_config()
+        if catalog.get("ai_daily", {}).get("enabled") is not True:
+            raise PermissionError("AI Daily is not enabled in the private Telegram catalog")
+        edition = importlib.import_module("ai_daily")
+        result = asyncio.run(edition.run_ai_daily(request, catalog))
+        summary = {key: result[key] for key in (
+            "status", "edition_id", "message_ids", "window_start", "window_end", "coverage", "reason",
+        ) if key in result}
+        if request["dry_run"] and "preview" in result:
+            summary["preview"] = result["preview"]
+        print(json.dumps(summary, ensure_ascii=False))
+        if result.get("status") == "degraded" and not request["dry_run"]:
+            raise RuntimeError("AI Daily evidence did not meet publication coverage")
+        return
     bridge = importlib.import_module("cron_bridge")
     if service == "signals" and data.get("job_type") == "cleanup":
         settings = bridge.load_config()

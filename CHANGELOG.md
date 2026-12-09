@@ -9,6 +9,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Added an opt-in [daily AI briefing](docs/hermes/ai-daily.md) for a dedicated personal Telegram
+  topic. The native 10:00 Moscow slot uses a fixed 24-hour evidence window, source-linked cards
+  and independent edition history. The general channel digest keeps its existing schedule and cursors.
+  Reviewed 625 subscriptions through the Hermes Telegram API. Enabled the slot in production
+  and confirmed both Telegram messages of the 12-story pilot.
+  Added evidence-checked application cases, learning resources with exercises and a private
+  post idea informed by recent author publications. The dedicated topic is named AI Digest.
+
 - Documented channel and mailbox story selection with three fictional editions and linked the corresponding regression checks.
 
 - Documented the Hermes 1.0.0 upgrade rehearsal, production switch and rollback. Compared

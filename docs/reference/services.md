@@ -32,7 +32,7 @@ public architecture can be compared directly against a runtime inventory.
 | `redis` | Integration bus: streams, consumer groups, slot dedupe, job state, delivery receipts, reconciliation | Persistent AOF-backed internal service. It schedules and records work; it never publishes to Telegram itself. |
 | `worker-email-personal` | Personal mailbox polling, classification, dedupe, digest generation | Own manifest, config, cursor, consumer group, and delivery allowlist. |
 | `worker-email-work` | Work mailbox polling, forwarded-sender resolution, triage, digests | Isolated from the personal mailbox by manifest, config, state, stream, and consumer group. |
-| `worker-telegram` | Telethon channel reading, scoring, dedupe, digest rendering, persistence, delivery | Uses the approved channel catalog and a private Telethon session. Deliveries require confirmed receipts. |
+| `worker-telegram` | Channel digests and the opt-in [Daily AI briefing](../hermes/ai-daily.md) | Uses the approved channel catalog and a private Telethon session. The AI edition has its own cursor-free window and receipt-based delivery, with optional read-only Last30Days input. |
 | `worker-signals` | Rule-based monitoring of configured mail and Telegram sources | Frequent small checks; publishes only matched, configured signals. |
 | `worker-last30days` | Personal Feed and Platform Pulse research | Shares the Signals codebase with independent jobs and state. Source failures are recorded per source. |
 | `worker-maintenance` | Wiki lifecycle and LightRAG maintenance | Receives only maintenance operations and the mounts those need. |

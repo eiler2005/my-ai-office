@@ -176,6 +176,34 @@ def _delivery_targets(private: Path) -> list[str]:
     return sorted(set(delivery))
 
 
+def _ai_daily_topic(telegram: dict[str, Any]) -> int | None:
+    settings = telegram.get("ai_daily", {})
+    if not isinstance(settings, dict):
+        raise ValueError("AI Daily settings must be an object")
+    if settings.get("enabled") is not True:
+        return None
+    topic = settings.get("topic_id")
+    if type(topic) is not int or topic <= 0:
+        raise ValueError("An enabled AI Daily edition requires a positive topic_id")
+    return topic
+
+
+def _telegram_worker_delivery_targets(private: Path, delivery: list[str]) -> list[str]:
+    topic = _ai_daily_topic(_read_json(private / "config/telethon/config.json"))
+    if topic is None:
+        return delivery
+    values = _read_env(private / "bridges/telethon.env")
+    chat = values.get("DIGEST_SUPERGROUP_ID", "")
+    if not (chat.startswith("-") and chat[1:].isascii() and chat[1:].isdigit()):
+        raise ValueError("AI Daily requires the configured Telegram Digest supergroup")
+    if "AI_DAILY_DIGEST_TOPIC_ID" in values and values["AI_DAILY_DIGEST_TOPIC_ID"] != str(topic):
+        raise ValueError("AI Daily topic in the bridge environment disagrees with the private catalog")
+    target = f"telegram:{chat}:{topic}"
+    if target in delivery:
+        raise ValueError("AI Daily requires its own Telegram topic")
+    return sorted([*delivery, target])
+
+
 def _worker_manifest(*, domain: str, pipeline: str, stream: str, group: str,
                      delivery_targets: list[str], receipt: str) -> dict[str, Any]:
     return {
@@ -213,7 +241,7 @@ def _signals_config(source: Path) -> dict[str, Any]:
     return config
 
 
-def _schedule_manifest(source: Path, receipt: str) -> dict[str, Any]:
+def _schedule_manifest(source: Path, receipt: str, *, active_telegram_catalog: Path | None = None) -> dict[str, Any]:
     personal = _read_json(source / "config/agentmail/personal.json")
     work = _read_json(source / "config/agentmail/work.json")
     telegram = _read_json(source / "config/telethon/config.json")
@@ -242,6 +270,9 @@ def _schedule_manifest(source: Path, receipt: str) -> dict[str, Any]:
             for slot in telegram.get("schedule_slots", [])
             if (telegram.get("digest_types") or {}).get(str(slot).split(":", 1)[0], "interval") in {"morning", "interval", "editorial"}
         ]},
+        "ai_daily": {"enabled": _ai_daily_topic(
+            _read_json(active_telegram_catalog) if active_telegram_catalog is not None else telegram
+        ) is not None},
         "signals": [], "last30days": [],
         "maintenance": [
             {"enabled": True, "domain": "personal", "action": "wiki-daily", "schedule": "15 3 * * *"},
@@ -288,7 +319,10 @@ def refresh_schedules(source: Path, destination: Path) -> dict[str, int]:
             or not isinstance(snapshot_sha256, str) or len(snapshot_sha256) != 64):
         raise ValueError("Existing production schedule receipt is not valid")
 
-    schedules = _schedule_manifest(source, "/state/hermes/benka/activation/schedules.json")
+    schedules = _schedule_manifest(
+        source, "/state/hermes/benka/activation/schedules.json",
+        active_telegram_catalog=private / "config/telethon/config.json",
+    )
     if (private / "tasks" / "collector.json").is_file():
         from .job_registry import build
         schedules["jobs"].update(build({"timezone": "Europe/Moscow", "tasks_brief": {"enabled": True}})["jobs"])
@@ -673,7 +707,7 @@ def finalize(destination: Path, *, snapshot_sha256: str) -> dict[str, Any]:
                  "activation_receipt": "/run/benka/activation/wiki.json", "enabled_operations": ["wiki", "wiki_read", "wiki_write"]},
         "email-personal": _worker_manifest(domain="personal", pipeline="email", stream="ingest:jobs:email:personal", group="personal-email-workers", delivery_targets=delivery, receipt="/run/benka/activation/email-personal.json"),
         "email-work": _worker_manifest(domain="work", pipeline="email", stream="ingest:jobs:email:work", group="work-email-workers", delivery_targets=delivery, receipt="/run/benka/activation/email-work.json"),
-        "telegram": _worker_manifest(domain="personal", pipeline="telegram", stream="ingest:jobs:telegram", group="digest-workers", delivery_targets=delivery, receipt="/run/benka/activation/telegram.json"),
+        "telegram": _worker_manifest(domain="personal", pipeline="telegram", stream="ingest:jobs:telegram", group="digest-workers", delivery_targets=_telegram_worker_delivery_targets(private, delivery), receipt="/run/benka/activation/telegram.json"),
         "signals": _worker_manifest(domain="personal", pipeline="signals", stream="ingest:jobs:signals", group="signals-workers", delivery_targets=delivery, receipt="/run/benka/activation/signals.json"),
         "last30days": _worker_manifest(domain="personal", pipeline="last30days", stream="ingest:jobs:last30days", group="last30days-workers", delivery_targets=delivery, receipt="/run/benka/activation/last30days.json"),
         "maintenance": maintenance,

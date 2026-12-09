@@ -243,6 +243,7 @@ The production rhythm is expressed as native Hermes cron jobs in `Europe/Moscow`
 | Mailbox polling | Personal and work inboxes every five minutes | Independent polling jobs with separate streams, cursors, and consumer groups. |
 | Signals | Every five minutes | Rule evaluation over enabled mail and Telegram sources. |
 | Telegram Digest | 08:00, 11:00, 14:00, 17:00, and 21:00 | A scheduled digest run with its slot and digest type preserved. |
+| Daily AI briefing | 10:00 when enabled | A separate [AI edition](docs/hermes/ai-daily.md) covering the previous 24 hours. |
 | Personal mail briefing | 08:00, 13:00, 16:00, and 20:00 | Personal morning/interval/editorial summaries. |
 | Work mail briefing | Eight slots between 08:30 and 19:00 | Work-only summaries with forwarded-sender resolution and triage. |
 | Last30Days | 07:00 | The enabled research preset; the second preset remains available on request. |
@@ -372,6 +373,7 @@ Telegram is a set of purpose-specific surfaces rather than one unrestricted bot 
 | **Operations forum** | Routed topics for inbox, tasks, approvals, system status, research, and reports | A worker may publish only to its configured allowlisted route; it cannot choose a chat or topic from source content. |
 | **Personal and work mail** | Short triage notices and scheduled briefings | Full raw emails are not posted or indexed by default. Personal and work state remain separate. |
 | **Telegram Digest** | Source-linked, scheduled intelligence briefings from selected channels | Source folders, cursors, category balance, delivery destination, and receipt handling are explicit configuration. |
+| **Daily AI briefing** | Up to 12 timely developments in AI, with source links and event regions | Opt-in dedicated topic. Does not advance Telegram Digest cursors or repeat an event without a material update. |
 | **Signals / Last30Days** | Important alerts and research outputs | A single failed source does not suppress the rest of the run. No broadcast happens without a configured route. |
 | **Knowledge and Ideas** | Save a link, post, or thought as a structured wiki artifact; search grounded knowledge | `обсуди:` keeps a message in discussion and prevents automatic saving. Promotion extends an existing idea chain instead of duplicating it. |
 | **Family and sandbox** | Restricted family conversations and a test-only workspace | Family long-term memory requires explicit approval. Sandbox data never writes into production memory without an explicit promotion. |
