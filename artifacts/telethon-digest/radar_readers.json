@@ -1,0 +1,130 @@
+[
+  {
+    "id": "marty-cagan",
+    "people": [
+      "Marty Cagan"
+    ],
+    "url": "https://www.svpg.com/"
+  },
+  {
+    "id": "gergely-orosz",
+    "people": [
+      "Gergely Orosz"
+    ],
+    "url": "https://newsletter.pragmaticengineer.com/t/ai"
+  },
+  {
+    "id": "erik-brynjolfsson",
+    "people": [
+      "Erik Brynjolfsson"
+    ],
+    "url": "https://digitaleconomy.stanford.edu/"
+  },
+  {
+    "id": "azeem-azhar",
+    "people": [
+      "Azeem Azhar"
+    ],
+    "url": "https://www.exponentialview.co/"
+  },
+  {
+    "id": "ethan-mollick",
+    "people": [
+      "Ethan Mollick"
+    ],
+    "url": "https://www.oneusefulthing.org/"
+  },
+  {
+    "id": "cory-doctorow",
+    "people": [
+      "Cory Doctorow"
+    ],
+    "url": "https://pluralistic.net/"
+  },
+  {
+    "id": "simon-willison",
+    "people": [
+      "Simon Willison"
+    ],
+    "url": "https://simonwillison.net/"
+  },
+  {
+    "id": "andrej-karpathy",
+    "people": [
+      "Andrej Karpathy"
+    ],
+    "url": "https://karpathy.ai/"
+  },
+  {
+    "id": "dan-davies",
+    "people": [
+      "Dan Davies"
+    ],
+    "url": "https://backofmind.substack.com/"
+  },
+  {
+    "id": "farrell-shalizi",
+    "people": [
+      "Henry Farrell",
+      "Cosma Shalizi"
+    ],
+    "url": "https://www.programmablemutter.com/"
+  },
+  {
+    "id": "narayanan-kapoor",
+    "people": [
+      "Arvind Narayanan",
+      "Sayash Kapoor"
+    ],
+    "url": "https://www.normaltech.ai/"
+  },
+  {
+    "id": "rachel-botsman",
+    "people": [
+      "Rachel Botsman"
+    ],
+    "url": "https://rachelbotsman.substack.com/"
+  },
+  {
+    "id": "gary-marcus",
+    "people": [
+      "Gary Marcus"
+    ],
+    "url": "https://garymarcus.substack.com/"
+  },
+  {
+    "id": "lisanne-bainbridge",
+    "people": [
+      "Lisanne Bainbridge"
+    ],
+    "url": "https://doi.org/10.1016/0005-1098(83)90046-8"
+  },
+  {
+    "id": "gad-levanon",
+    "people": [
+      "Gad Levanon"
+    ],
+    "url": "https://www.burningglassinstitute.org/team/gad-levanon"
+  },
+  {
+    "id": "david-autor",
+    "people": [
+      "David Autor"
+    ],
+    "url": "https://economics.mit.edu/people/faculty/david-h-autor/david-autor-ai-and-future-work"
+  },
+  {
+    "id": "marc-andreessen",
+    "people": [
+      "Marc Andreessen"
+    ],
+    "url": "https://a16z.com/author/marc-andreessen/"
+  },
+  {
+    "id": "benedict-evans",
+    "people": [
+      "Benedict Evans"
+    ],
+    "url": "https://www.ben-evans.com/benedictevans"
+  }
+]

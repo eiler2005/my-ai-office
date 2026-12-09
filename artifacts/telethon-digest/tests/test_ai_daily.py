@@ -204,6 +204,30 @@ class EditionContractTests(unittest.TestCase):
 
 
 class EditionRunTests(unittest.IsolatedAsyncioTestCase):
+    async def test_author_article_only_edition_freezes_on_first_send(self):
+        import radar_reading as radar
+
+        config = catalog(ch(C1))
+        config["ai_daily"]["radar_reading"] = True
+        article = {"rubric": "radar", "event_key": "radar-study", "title": "Эксперимент",
+                   "published": START.isoformat(), "summary": SUMMARY, "takes": ["Авторы сравнили две модели."],
+                   "why": "Методику можно повторить.", "sources": [{"url": "https://example.org/study", "name": "Author"}],
+                   "source_keys": ["radar:study"], "urls": ["https://example.org/study"], "update": "", "region": "unknown"}
+        request = {"mode": "pilot", "window_end": END.isoformat()}
+        client = Telethon({C1: [telegram(1, START)]})
+        with tempfile.TemporaryDirectory() as temporary, patch.object(ai_daily, "STATE_DIR", Path(temporary)), \
+                patch.object(ai_daily, "edit_sources", AsyncMock(return_value=[])), \
+                patch.object(radar, "review", AsyncMock(return_value=([article], {"selected": 1}))) as review, \
+                patch.object(ai_daily, "_deliver", return_value=["42"]) as send, \
+                patch.dict("os.environ", {"DIGEST_SUPERGROUP_ID": "-1009999"}):
+            receipt = await ai_daily.run_ai_daily(request, config, client)
+            self.assertEqual(receipt["coverage"]["radar_reading"], {"selected": 1})
+            self.assertEqual(receipt["message_ids"], ["42"])
+            self.assertIn("Что пишут авторы Project Radar", send.call_args.args[0]["chunks"][0])
+            self.assertEqual(await ai_daily.run_ai_daily(request, config), receipt)
+            review.assert_awaited_once()
+            send.assert_called_once()
+
     async def test_targeted_review_recovers_case_and_pitch_but_omits_unsourced_lesson(self):
         refs = {"base": source(), "case": ai_daily.Source("tg:2:5", "Лаборатория", "https://t.me/lab/5", START,
                 "Команда испытала помощника. Оператор сверил 45 счетов за смену.")}

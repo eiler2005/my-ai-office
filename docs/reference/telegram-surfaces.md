@@ -246,6 +246,12 @@ card pairs one named resource with an exercise. The final optional block gives t
 testable post idea, the measurement and a source arrow. Keep these recommendations in the private
 topic and omit repeated lessons, previously proposed experiments and empty headings.
 
+The optional **🖋 Что пишут авторы Project Radar** section comes before the post idea. Show a
+bold headline and publication date, then the main argument, one or two takeaway bullets and a
+short **Зачем читать** line. End with the actual author's name in bold and a clickable → to
+the original. Attribute measurements to their source and distinguish the author's interpretation
+from an observed result. A quiet day has no heading for this section.
+
 The dedicated topic is set by the approved private catalog and Telegram worker allowlist. It does
 not inherit an inbound interaction role or use the general channel digest's topic. See the
 [AI briefing design and procedure](../hermes/ai-daily.md).

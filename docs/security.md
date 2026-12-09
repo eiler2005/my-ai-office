@@ -89,8 +89,11 @@ choose. The worst case is a wrong message in the right private topic.
 
 The [daily AI briefing](hermes/ai-daily.md) adds its exact forum topic only to the Telegram worker's
 allowlist. Neither the queue nor the editorial model receives authority to choose that target. The
-reader uses approved broadcasts, not personal chats, and supplements them only with a read-only
-Last30Days state directory.
+reader uses approved broadcasts and the read-only Last30Days state directory. The optional
+Project Radar section reads public articles over HTTPS from reviewed publisher origins.
+Redirect hops must stay on the publisher's allowed hosts. Article requests carry no Telegram or
+publisher login. The editorial model receives article text as untrusted evidence. Source URLs
+and bylines come from the reader, and only the validated editorial card goes into edition history.
 
 ### 6. Data provenance
 

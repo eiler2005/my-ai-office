@@ -24,12 +24,12 @@ The shortlist deduplicates items, balances publishers, and admits at most 360 it
 characters. The edition distinguishes a capped editorial shortlist from the number of posts read.
 
 Eligible posts are published at or after the start and before the cutoff of the 24-hour window. A
-recent repost or recap does not make an older event new. The only other input is the read-only local
+recent repost or recap does not make an older event new. The worker also reads the local
 Last30Days Personal Feed state at `/sources/last30/YYYY-MM-DD/*.json`. A standalone finding requires
 a completed report and a dated public item within the window, from a snapshot generated in that
 window. An undated Last30Days link can only support a link already found in a dated Telegram post.
-The edition neither launches Last30Days nor independently searches the web. It can run when
-Last30Days data is absent.
+The edition can run without a Last30Days snapshot. Its optional Project Radar section checks
+specific public publishers directly.
 
 Select up to 12 genuinely new or materially updated developments, with at most two standalone
 Last30Days findings. Each card uses one to three evidence links and a distinct primary source.
@@ -61,6 +61,43 @@ After the news selection, a bounded editorial review can revisit up to 12 source
 instructional material and 16 mentioning practical applications. It checks them against the
 confirmed history. Repeated stories, unsupported outcomes and incomplete proposals are omitted.
 An unavailable optional review leaves the validated edition available for delivery.
+
+### What the Project Radar authors are writing
+
+Set `ai_daily.radar_reading` to `true` in the private Telethon catalog to enable this section
+in the existing 10:00 Moscow edition. The [public roster](../../artifacts/telethon-digest/radar_readers.json)
+mirrors 18 entries from Project Radar's reading list. Two entries are pairs. The worker checks
+17 publishers representing 19 people. Lisanne Bainbridge's 1983 paper is an archival reference.
+Only named authors who signed an article appear in its source line.
+
+The worker checks RSS, Atom or a reviewed publisher listing, then opens the original article.
+It requires the original publication time within the edition window, attributable authorship
+and readable public text. A modification date alone, month-only academic listing, PDF-only link,
+abstract, paywalled preview or mention of a roster member cannot qualify. Per-site fetch limits
+bound the work. Private coverage records distinguish inaccessible publishers, unsupported links,
+missing dates and capped scans from an editorial decision to select zero.
+
+The editor reads up to eight full articles and returns at most two within the edition's 12-story
+limit. Each card gives the main argument, one or two key takeaways, a practical implication or
+limitation, and an arrow to the original. Each takeaway needs a matching excerpt from the body
+before publication. If the same article appears in a Telegram story, the card can also credit
+that source. The 30-day confirmed edition history suppresses repeated URLs. With no qualifying
+article, the entire section is omitted. Publisher or editor failures leave the other sections
+available. Replaying a frozen edition reuses its saved text.
+
+To refresh the snapshot, run the following from the root of My AI Office with the sibling
+Project Radar checkout available. Review changes in names and origins, check any publisher-specific
+discovery in [radar_reading.py](../../artifacts/telethon-digest/radar_reading.py), then run the
+Telegram tests before deploying the worker. The VPS reads the packaged roster.
+
+```sh
+jq '[.[] | {id, people, url}]' ../project-radar/src/project_radar/catalog/readers.json > /tmp/radar-readers.review.json
+diff -u artifacts/telethon-digest/radar_readers.json /tmp/radar-readers.review.json
+```
+
+After review, copy the projection into the tracked JSON file. To disable only the author section,
+set `ai_daily.radar_reading` to `false`. If replacing a single-file bind mount, recreate the
+Telegram worker so it sees the updated file. The cron and topic use the existing configuration.
 
 The forum topic title is **AI Digest**. To rename it, edit the existing private forum topic by
 its stored ID and read the title back from Telegram. Previous message links and the cron's
@@ -163,11 +200,17 @@ links and disabled previews. Only the Telegram worker was recreated. The native 
 the five existing general digest slots and one AI slot due on 10 December at 10:00 Moscow.
 Confirmation of that first scheduled edition is a separate observation.
 
+On 10 December the Project Radar section was enabled on the existing Telegram worker. Its
+production image passed 26 edition and publisher tests with networking disabled. The deployed
+reader, renderer, tests and roster matched the local files by SHA-256. The registry showed
+one AI job due at 10:00 Moscow and five enabled general Telegram slots.
+
 ## Quality checks
 
 Use the [digest regression checks](../testing.md#digest-regression-checks) and exercise the AI
 edition fixtures before updating the runtime. The focused suites are
-[`test_ai_daily.py`](../../artifacts/telethon-digest/tests/test_ai_daily.py) and
+[`test_ai_daily.py`](../../artifacts/telethon-digest/tests/test_ai_daily.py),
+[`test_radar_reading.py`](../../artifacts/telethon-digest/tests/test_radar_reading.py) and
 [`test_ai_daily_queue.py`](../../tests/hermes/test_ai_daily_queue.py).
 Check approved versus excluded broadcast sources,
 fixed time boundaries, delayed or legacy queue envelopes, accurate counts, insufficient coverage,

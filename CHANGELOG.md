@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [2026-12-10]
+
+### Added
+
+- The daily AI Digest checks the [Project Radar reading list](docs/hermes/ai-daily.md#what-the-project-radar-authors-are-writing)
+  for new public articles. Each selected piece has an attributed summary, evidence-backed takeaways,
+  a reason to read and a link to the original. Quiet days omit the section.
+
 ## [2026-12-09]
 
 ### Added

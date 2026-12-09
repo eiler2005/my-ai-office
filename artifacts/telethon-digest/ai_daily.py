@@ -635,6 +635,13 @@ def render_edition(stories, start, end, report, *, pilot=False):
         refs = {source["url"]: source["name"] for source in story["sources"]}
         source_line = " · ".join(f'<b>{escape(name)}</b> <a href="{escape(url, quote=True)}">→</a>'
                                  for url, name in refs.items())
+        if story["rubric"] == "radar":
+            day = _when(story["published"]).astimezone(MSK).strftime("%d.%m.%Y")
+            points = "\n".join(f"• {escape(take)}" for take in story["takes"])
+            by_rubric["radar"].append(
+                f'<b>{escape(story["title"])}</b> · <i>{day}</i>\n{escape(story["summary"])}\n'
+                f'{points}\n<b>Зачем читать</b> · {escape(story["why"])}\n{source_line}')
+            continue
         marker = "🔭" if story["rubric"] == "forecast" else "🔹"
         if story["rubric"] == "case":
             marker = f'<i>{CASE_STAGES[story["stage"]]}</i> ·'
@@ -650,7 +657,7 @@ def render_edition(stories, start, end, report, *, pilot=False):
         if n < 2:
             card = f"<blockquote>{card}</blockquote>"
         by_rubric[story["rubric"]].append(card)
-    for rubric, heading in RUBRICS.items():
+    for rubric, heading in {**RUBRICS, "radar": "🖋 Что пишут авторы Project Radar"}.items():
         if cards := by_rubric[rubric]:
             blocks.append(f"<b>{heading}</b>\n{cards[0]}")
             blocks.extend(cards[1:])
@@ -793,13 +800,22 @@ async def run_ai_daily(data, config, client=None):
         coverage["last30days_posts"] = len(last30)
         candidates, topical = _select_candidates(sources + last30)
         coverage.update(topical_candidates=topical, editor_candidates=len(candidates))
-        stories = await edit_sources(candidates, _history(end, exclude=path), start, end, author_posts)
+        history = _history(end, exclude=path)
+        stories = await edit_sources(candidates, history, start, end, author_posts)
         sources_by_key = {source.key: source for source in sources}
         for story in stories:
             extra = next((corroboration[link] for key in story["source_keys"] if key in sources_by_key
                           for link in sources_by_key[key].links if link in corroboration), None)
             if extra and len(story["sources"]) < 3 and extra["url"] not in {s["url"] for s in story["sources"]}:
                 story["sources"].append(extra)
+        if config["ai_daily"].get("radar_reading") is True:
+            try:
+                import radar_reading
+                stories, coverage["radar_reading"] = await radar_reading.review(
+                    start, end, stories, history, sources_by_key, AI_TERMS, MAX_ITEMS)
+            except Exception as exc:
+                logger.warning("Optional Radar reading unavailable (%s)", type(exc).__name__)
+                coverage["radar_reading"] = {"unavailable": True}
         coverage["selected_stories"] = len(stories)
         preview = render_edition(stories, start, end, coverage, pilot=mode == "pilot")
         state.update(stories=stories, chunks=_apply_part_headers(_split_text(preview)),

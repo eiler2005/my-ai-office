@@ -26,6 +26,7 @@
 !artifacts/agentmail-email/*.py
 !artifacts/telethon-digest/
 !artifacts/telethon-digest/*.py
+!artifacts/telethon-digest/radar_readers.json
 !artifacts/signals-bridge/
 !artifacts/signals-bridge/*.py
 !artifacts/signals-bridge/last30days_patches/
