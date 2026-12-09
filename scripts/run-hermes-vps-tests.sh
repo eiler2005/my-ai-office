@@ -53,7 +53,7 @@ docker volume create "$test_volume" >/dev/null
 trap cleanup EXIT
 docker run -d --name "$test_redis" --network "$test_network" --network-alias redis \
   --memory 256m --cpus 1 --mount "type=volume,src=$test_volume,dst=/data" \
-  redis:7.4@sha256:71da9275c5f3fcb97d0fa0c8c5b36cc995327265420f17a04bfd544f458059f7 \
+  redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738 \
   redis-server --appendonly yes --appendfsync always >/dev/null
 redis_check() {
   docker run --rm --network "$test_network" --read-only --tmpfs /tmp:size=128m \

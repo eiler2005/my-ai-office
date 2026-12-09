@@ -20,6 +20,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Linux images, 372 regressions, Redis recovery and the offline state comparison on the VPS.
 - Switched the production gateway, dashboard, wiki and workers to the verified Olympus
   image. Recorded the cold snapshot, operator checks and open observation in acceptance.
+- Updated the VPS panel Caddy to 2.11.9 and Benka Redis to 7.4.12. Verified panel authentication
+  and Redis persistence and retained the previous images and a cold Redis backup.
 
 ## [2026-12-01]
 

@@ -9,6 +9,21 @@ activation; this cutover was performed only after a separate instruction from th
 By Denis's instruction, further builds and tests run on the VPS; GitHub Actions is not used for
 them. Production tokens, the production bot, mail, and Syncthing are never used in rehearsal tests.
 
+## VPS sidecar maintenance, 2026-12-09
+
+Benka's Redis moved from 7.4.11 to 7.4.12 after the new image loaded a disposable copy
+of persisted production data, wrote a fixture key and retained it through a restart.
+A fresh checksum-verified cold copy of the Redis data and the previous image were retained.
+The new live Redis answered PING, loaded existing keys and reported a successful AOF write status.
+The isolated Redis contract passed slot deduplication, pending-entry reconciliation and reuse
+of confirmed receipts across a restart. The 372 application regressions and native Hermes
+contract also passed again. The gateway retained the five routed profiles and 28 active jobs.
+
+The Benka panel Caddy moved from 2.10.2 to 2.11.9 after configuration validation. The live
+panel passed nine checks covering mTLS, native auth, protected APIs and WebSocket tickets.
+Both updates recreated only their respective service. No host Engine or neighboring project
+was upgraded. [VPS versions](../reference/versions.md#vps-services-checked-on-2026-12-09)
+
 ## Olympus production switch, 2026-12-09
 
 The owner instructed the full switch and deferred their inbound Telegram test. At 12:24 Moscow
@@ -27,8 +42,8 @@ login, secure cookies, HTML and authenticated APIs, and WebSocket upgrade and re
 The probe used a one-day client certificate from the existing trusted CA because the previous
 probe certificate expired on December 5. The probe certificate and key were removed afterward.
 
-The owner exchange, naturally scheduled publications with per-part receipts and the 48-hour
-observation window remain open.
+The owner's Telegram exchange was recorded on Olympus at 12:31–12:32 Moscow time.
+Naturally scheduled publications with per-part receipts and the 48-hour observation window remain open.
 
 A one-shot check via the personal gateway profile completed on GPT-6.2 Sol with medium reasoning
 and returned the correct official Olympus release citation. The CLI event stream did not expose a

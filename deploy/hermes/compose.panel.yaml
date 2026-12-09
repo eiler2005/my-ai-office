@@ -24,7 +24,7 @@ services:
       options: {max-size: "10m", max-file: "3"}
 
   caddy:
-    image: caddy:2.10@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    image: caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
     ports: ["8451:8443"]
     environment:
       BENKA_PANEL_HOST: ${BENKA_PANEL_HOST:?Set private panel.env}

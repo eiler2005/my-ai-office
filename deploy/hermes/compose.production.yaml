@@ -22,7 +22,7 @@ x-runtime: &runtime
 
 services:
   redis:
-    image: redis:7.4@sha256:71da9275c5f3fcb97d0fa0c8c5b36cc995327265420f17a04bfd544f458059f7
+    image: redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
     user: "999:999"
     command: [redis-server, --appendonly, "yes", --appendfsync, everysec]
     volumes: ["${BENKA_STATE_ROOT:?}/data/redis:/data"]
@@ -150,7 +150,7 @@ services:
     depends_on: [gateway]
 
   caddy:
-    image: caddy:2.10@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    image: caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
     ports: ["8451:8443"]
     environment:
       BENKA_PANEL_HOST: ${BENKA_PANEL_HOST:?Set in private compose.env}

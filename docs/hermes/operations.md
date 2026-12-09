@@ -43,6 +43,15 @@ memory/CPU/PID limits, and no Docker socket. Container logs are rotated.
 
 ### Runtime upgrade rehearsal
 
+For Redis and panel-only upgrades, use the Compose definition recorded on the running service's
+labels. Inventory the deployed image and the replacement by digest. Validate Caddy's actual config
+and re-run the authenticated panel verifier after recreating Caddy. For Redis, load and restart a
+disposable copy of the AOF on an isolated network, then take a fresh cold copy between scheduled
+slots before recreating Redis. Recreate only the named service with `--no-deps`. Compare the other
+container identities and follow the next natural cron slot through its worker. Retain the previous
+image and backup. Before restoring queue data, reconcile any sends or acknowledgements recorded
+after the backup. [Live versions and upgrade decisions](../reference/versions.md#vps-services-checked-on-2026-12-09)
+
 For the planned 0.23.3 to 1.0.0 change, follow the [Olympus upgrade plan](olympus-upgrade.md)
 for the candidate lock, image stamp, state comparison, live checks and rollback sequence.
 

@@ -41,6 +41,19 @@ before promoting a new runtime image.
 
 ## Other pins
 
+### VPS services checked on 2026-12-09
+
+| Service | Running | Update decision |
+| --- | --- | --- |
+| Hermes | 1.0.0 Olympus | Matches the upstream stable release listed above. |
+| Benka Redis | 7.4.12 | Updated from 7.4.11 within the supported 7.4 branch. The current upstream major series is 8.x, which needs separate queue and restore qualification. [7.4.12](https://github.com/redis/redis/releases/tag/7.4.12) |
+| Benka panel Caddy | 2.11.9 | Updated from 2.10.2. The production and rehearsal definitions pin the same digest. [Release](https://github.com/caddyserver/caddy/releases/tag/v2.11.9) |
+| LightRAG | 1.5.3 | Qualify 1.5.8 on an isolated graph copy. First startup creates configuration storage and adopts the embedding baseline. Use the existing embedding identity and dimension 3072 and verify retrieval and rollback. Treat 1.5.9rc1 as a prerelease. [Upgrade notes](https://github.com/HKUDS/LightRAG/releases/tag/v1.5.8) |
+| OmniRoute | 3.6.3, local image | Keep the local image while qualifying 3.8.55 against a consistent copy of its SQLite state. Confirm image provenance, preserved routes and OAuth, and bounded Sol and Qwen calls before replacing the router. [Release](https://github.com/cheaper-inference/OmniRoute/releases/tag/v3.8.55) |
+| Docker Engine | 29.9.3 | Outside the update scope by owner instruction. |
+
+### Source and dependency pins
+
 | Component | Pin | Where it is set |
 | --- | --- | --- |
 | Last30Days skill | `01812ec1851e5c3d92a9049a41b7da4adbfbcb5d` | `deploy/hermes/Dockerfile`, `artifacts/signals-bridge/Dockerfile` (`ARG LAST30DAYS_COMMIT`) |
