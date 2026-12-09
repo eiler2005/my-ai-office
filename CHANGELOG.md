@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Redesigned work and personal mailbox digests around decisions, deadlines, updates and a compact sender list for background mail. Switched their outbound format to native Telegram HTML.
+
 - Added a source-linked, deduplicated Telegram digest with native HTML delivery, section icons, one clickable arrow per post, collapsible notes and compact pagination.
 
 - Pinned the candidate runtime to Hermes 1.0.0, updated the Python lock and verified the

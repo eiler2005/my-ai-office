@@ -202,3 +202,14 @@ descriptive inline links. Telegram documents expandable quotations in its
 [HTML formatting reference](https://core.telegram.org/bots/api#html-style) and describes
 the bot owner's Premium eligibility for custom emoji in groups in the
 [Bot API changelog](https://core.telegram.org/bots/api-changelog#february-9-2026).
+
+### Mailbox digest layout
+
+Work and personal editions each show the local time window once. After grouping related
+messages, explicit requests appear before informational stories. The full action list stays
+visible even in a busy window. The information section shows up to five stories and counts
+any remainder. Personal promotions, low-signal mail and newsletters with HTML-client notices
+are summarized by sender. An explicit decision request can override a low-signal label.
+Each story appears in one section. The layout uses the existing mailbox excerpts and local
+rules. It sends Telegram HTML through the allowlisted journal and records the confirmed
+message ID. Mail content remains within its assigned worker and forum topic.

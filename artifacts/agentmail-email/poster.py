@@ -3,7 +3,6 @@ Telegram posting helpers for inbox-email poll batches and digests.
 """
 from __future__ import annotations
 
-from collections import Counter
 import logging
 import os
 import re
@@ -64,24 +63,6 @@ _MEMORY_MODE_LABELS = {
     "mailbox-window": "контекст: окно почты",
     "no-memory": "память: без memory-файлов",
 }
-_TAIL_TOPIC_RULES = [
-    ("чеки", ["чек", "receipt", "invoice"]),
-    ("подарки", ["подарок", "gift", "bonus"]),
-    ("отмены", ["отмен", "cancel", "cancellation"]),
-    ("возвраты", ["возврат", "refund", "returned money"]),
-    ("покупки", ["order", "заказ", "ozon"]),
-    ("вакансии", ["ваканс", "job", "hiring", "career opportunity"]),
-    ("карьера", ["карьер", "career", "interview", "resume", "cv", "linkedin", "invitation", "message", "network", "getmatch"]),
-    ("инвестиции", ["инвест", "broker", "finance", "market", "spx", "trade", "trading", "finam", "aton", "mancini", "wall st"]),
-    ("обучение", ["course", "skill", "learn", "training", "study", "education", "edx", "vocabulary", "bytebytego"]),
-    ("промо", ["sale", "discount", "promo", "new collection", "new arrival", "капсула", "поступление", "giglio", "brandshop", "lime shop"]),
-    ("доставка", ["delivery", "shipment", "tracking", "order shipped"]),
-    ("банкинг", ["bank", "card", "payment", "счёт", "счет", "пополнен", "payment received"]),
-    ("дайджесты", ["newsletter", "digest", "weekly", "substack", "bitly"]),
-    ("сервисы", ["grammarly", "uber", "bitly"]),
-]
-
-
 def _sanitize_html(text: str) -> str:
     def _replace(match: re.Match) -> str:
         slash, tag = match.group(1), match.group(2).lower()
@@ -225,38 +206,6 @@ def render_digest(document: DigestPrepResult, events: list[EmailEvent], *, windo
     return _sanitize_html("\n".join(lines).strip())
 
 
-def _digest_title(digest_type: str) -> str:
-    titles = {
-        "morning": f"{DISPLAY_NAME} · {MORNING_TITLE}",
-        "interval": f"{DISPLAY_NAME} · {INTERVAL_TITLE}",
-        "editorial": f"{DISPLAY_NAME} · {EDITORIAL_TITLE}",
-    }
-    return titles.get(digest_type, DISPLAY_NAME)
-
-
-def _sender_counts(messages: list[dict]) -> list[tuple[str, int]]:
-    counter = Counter()
-    for message in messages:
-        sender = _normalize_sender_text(message.get("sender_display"))
-        counter[sender] += 1
-    return sorted(counter.items(), key=lambda item: (-item[1], item[0].lower()))
-
-
-def _message_line(message: dict, *, include_preview: bool) -> list[str]:
-    sender = _normalize_sender_text(message.get("sender_display"))
-    timestamp = _fmt_clock(str(message.get("timestamp") or ""))
-    summary = _message_summary(message, limit=170)
-    attachment = ""
-    if message.get("has_attachments"):
-        attachment = f" Вложения: {int(message.get('attachment_count') or 0)}."
-    lines = [f"• {timestamp} — <b>{escape(sender)}</b> — {escape(summary)}{escape(attachment)}"]
-    if include_preview:
-        preview = _message_snippet(message, limit=110)
-        if preview:
-            lines.append(escape(preview))
-    return lines
-
-
 def _compact_text(value: str | None, *, limit: int) -> str:
     text = unescape(str(value or ""))
     text = text.replace("\xa0", " ").replace("\u200c", " ").replace("&zwnj;", " ")
@@ -325,20 +274,6 @@ def _normalize_sender_text(value: str | None) -> str:
     return sender or "Unknown sender"
 
 
-def _sender_label(message: dict, *, include_email: bool) -> str:
-    sender = _normalize_sender_text(message.get("sender_display"))
-    if not include_email:
-        return sender
-    email = str(message.get("from_email") or "").strip()
-    if not email:
-        return sender
-    if sender.lower() == email.lower():
-        return email
-    if email.lower() in sender.lower():
-        return sender
-    return f"{sender} ({email})"
-
-
 def _is_work_email_topic(topic_name: str | None) -> bool:
     topic = str(topic_name or "").strip().lower()
     if topic:
@@ -372,7 +307,7 @@ def _strip_copy_block(text: str) -> str:
 
 def _compact_clauses(text: str, *, limit: int = 170) -> str:
     cleaned = _strip_addressee(_strip_greeting(_strip_copy_block(text)))
-    parts = [part.strip(" ,;") for part in re.split(r"[.!?]+", cleaned) if part.strip(" ,;")]
+    parts = [part.strip(" ,;") for part in re.split(r"[!?]+|\.(?=\s|$)", cleaned) if part.strip(" ,;")]
     if not parts:
         return _compact_text(cleaned, limit=limit)
     summary = parts[0]
@@ -870,6 +805,8 @@ def _message_summary(message: dict, *, limit: int = 170) -> str:
 
 def _story_summary(message: dict, *, topic_name: str = "", limit: int = 170) -> str:
     if not _is_work_email_topic(topic_name):
+        if "отпуск" in str(message.get("subject") or "").lower():
+            return _important_summary(message, limit=limit)
         return _message_summary(message, limit=limit)
 
     subject = _clean_subject(str(message.get("subject") or ""))
@@ -896,63 +833,6 @@ def _important_summary(message: dict, *, limit: int = 170) -> str:
     return _message_summary(message, limit=limit)
 
 
-def _message_snippet(message: dict, *, limit: int = 120) -> str:
-    preview = _clean_preview_text(message.get("preview"), limit=limit)
-    if not preview:
-        return ""
-    preview = preview.replace("View this post on the web at", "Web:")
-    preview = preview.replace("|", " · ")
-    return _compact_text(preview, limit=limit)
-
-
-def _important_line(message: dict, *, topic_name: str = "") -> str:
-    sender = _sender_label(message, include_email=True)
-    timestamp = _fmt_clock(str(message.get("timestamp") or ""))
-    if _is_work_email_topic(topic_name):
-        subject = _clean_subject(str(message.get("subject") or ""))
-        preview = _clean_preview_text(_strip_copy_block(message.get("preview")), limit=260)
-        summary = _append_next_step(
-            _work_email_base_summary(message, limit=230),
-            _work_email_action_hint(subject, preview),
-            limit=230,
-        )
-    else:
-        summary = _important_summary(message, limit=170)
-    repeat_suffix = _story_repeat_suffix(message)
-    return f"• {timestamp} — <b>{escape(sender)}</b> — {escape(summary)}{escape(repeat_suffix)}"
-
-
-def _supporting_insights(messages: list[dict], *, limit: int = 2) -> list[str]:
-    low_signal_messages = [message for message in messages if bool(message.get("is_low_signal"))]
-    if not low_signal_messages:
-        return []
-
-    senders = [_normalize_sender_text(message.get("sender_display")) for message in low_signal_messages]
-    top_senders = ", ".join(escape(sender) for sender, _ in Counter(senders).most_common(3))
-    low_signal_count = len(low_signal_messages)
-    low_signal_label = _ru_plural(low_signal_count, "low-signal письмо", "low-signal письма", "low-signal писем")
-    lines = [f"• Остальной фон окна: {low_signal_count} {low_signal_label}, в основном от {top_senders}."]
-
-    if len(messages) > len(low_signal_messages):
-        important_senders = len(
-            {
-                _normalize_sender_text(message.get("sender_display"))
-                for message in messages
-                if not bool(message.get("is_low_signal"))
-            }
-        )
-        useful_count = len(messages) - len(low_signal_messages)
-        useful_label = "более полезное письмо" if useful_count == 1 else "более полезных письма" if useful_count < 5 else "более полезных писем"
-        sender_label = "отправителя" if important_senders == 1 else "отправителей"
-        lines.append(f"• Помимо шума, в окне было {useful_count} {useful_label} от {important_senders} {sender_label}.")
-
-    return lines[:limit]
-
-
-def _compact_subject(subject: str, *, limit: int = 42) -> str:
-    return _compact_text(subject, limit=limit)
-
-
 def _ru_plural(count: int, one: str, few: str, many: str) -> str:
     rem100 = count % 100
     rem10 = count % 10
@@ -961,107 +841,6 @@ def _ru_plural(count: int, one: str, few: str, many: str) -> str:
     if rem10 in {2, 3, 4} and rem100 not in {12, 13, 14}:
         return few
     return many
-
-
-def _tail_topics(messages: list[dict], *, limit: int = 4) -> list[str]:
-    counter: Counter[str] = Counter()
-    for message in messages:
-        haystack = " ".join(
-            [
-                str(message.get("subject") or ""),
-                str(message.get("preview") or ""),
-                str(message.get("sender_display") or ""),
-            ]
-        ).lower()
-        matched = False
-        for label, tokens in _TAIL_TOPIC_RULES:
-            if any(token in haystack for token in tokens):
-                counter[label] += 1
-                matched = True
-        if not matched:
-            counter["прочее"] += 1
-    ordered = [label for label, _ in counter.most_common()]
-    if "прочее" in ordered and len(ordered) > 1:
-        ordered = [label for label in ordered if label != "прочее"]
-    return ordered[:limit]
-
-
-def _tail_sender_names(messages: list[dict], *, limit: int = 4) -> list[str]:
-    return [sender for sender, _ in _sender_counts(messages)[:limit]]
-
-
-def _remaining_tail_summary(messages: list[dict]) -> str:
-    if not messages:
-        return ""
-    total = len(messages)
-    topics = _tail_topics(messages, limit=4)
-    senders = _tail_sender_names(messages, limit=4)
-    total_senders = len(_sender_counts(messages))
-    topics_text = ", ".join(escape(topic) for topic in topics)
-    senders_text = ", ".join(escape(sender) for sender in senders)
-    sender_suffix = " и других" if total_senders > len(senders) else ""
-    return (
-        f"остальные {total} — письма на темы: {topics_text} "
-        f"от {senders_text}{sender_suffix}"
-    )
-
-
-def _topics_summary_for_messages(messages: list[dict], *, limit: int = 4) -> list[str]:
-    return _tail_topics(messages, limit=limit)
-
-
-def _remaining_messages_line(messages: list[dict]) -> str:
-    if not messages:
-        return ""
-
-    grouped: dict[str, list[dict]] = {}
-    for message in messages:
-        sender = _normalize_sender_text(message.get("sender_display"))
-        grouped.setdefault(sender, []).append(message)
-
-    ordered = sorted(grouped.items(), key=lambda item: (-len(item[1]), item[0].lower()))
-    parts: list[str] = []
-    covered_messages = 0
-    covered_senders = 0
-
-    for sender, sender_messages in ordered[:3]:
-        covered_messages += len(sender_messages)
-        covered_senders += 1
-        subjects: list[str] = _topics_summary_for_messages(sender_messages, limit=4)
-        if not subjects:
-            seen_subjects: set[str] = set()
-            fallback_subjects: list[str] = []
-            for message in sender_messages:
-                subject = str(message.get("subject") or "(no subject)").strip() or "(no subject)"
-                normalized = subject.lower()
-                if normalized in seen_subjects:
-                    continue
-                seen_subjects.add(normalized)
-                compact = _compact_subject(subject, limit=32)
-                if compact:
-                    fallback_subjects.append(compact)
-                if len(fallback_subjects) == 3:
-                    break
-            subjects = fallback_subjects
-        topic_suffix = ""
-        if subjects:
-            topic_suffix = f" ({', '.join(escape(subject) for subject in subjects)})"
-        parts.append(f"{escape(sender)} — {len(sender_messages)}{topic_suffix}")
-
-    remaining_messages = len(messages) - covered_messages
-    remaining_senders = len(grouped) - covered_senders
-    if remaining_messages > 0 and remaining_senders > 0:
-        tail_messages = [
-            message
-            for _, sender_messages in ordered[covered_senders:]
-            for message in sender_messages
-        ]
-        tail_summary = _remaining_tail_summary(tail_messages)
-        if tail_summary:
-            parts.append(tail_summary)
-
-    total = len(messages)
-    return f"• Ещё {total} {_ru_plural(total, 'сюжет', 'сюжета', 'сюжетов')}: " + "; ".join(parts)
 
 
 def _message_story_key(message: dict) -> str:
@@ -1121,6 +900,19 @@ def _story_line(message: dict, *, topic_name: str = "") -> list[str]:
     timestamp = _fmt_clock(str(message.get("timestamp") or ""))
     summary_limit = 230 if _is_work_email_topic(topic_name) else 170
     summary = _story_summary(message, topic_name=topic_name, limit=summary_limit)
+    # Keep the actual request and deadline together, even after a long preamble.
+    for field in ("preview", "subject"):
+        content = _clean_preview_text(message.get(field), limit=2000)
+        decision = _DECISION.search(content)
+        if decision and _decision_pending(_clean_subject(message.get("subject")),
+                                          _clean_preview_text(message.get("preview"), limit=500)):
+            clause = re.split(r"[!?\n]|\.(?:\s|$)", content[decision.start():], maxsplit=1)[0]
+            subject = _clean_subject(message.get("subject"))
+            if field == "preview" and subject and _normalized_compare(clause) not in _normalized_compare(subject):
+                summary = _ensure_sentence(f"{subject} — {_compact_text(clause, limit=summary_limit)}")
+            elif field == "subject":
+                summary = _ensure_sentence(subject)
+            break
     attachment = ""
     if message.get("has_attachments"):
         attachment = f" Вложения: {int(message.get('attachment_count') or 0)}."
@@ -1128,36 +920,34 @@ def _story_line(message: dict, *, topic_name: str = "") -> list[str]:
     return [f"• {timestamp} — <b>{escape(sender)}</b> — {escape(summary)}{escape(attachment)}{escape(repeat_suffix)}"]
 
 
-def _work_email_section_fallback(section: str) -> str:
-    if section == "react":
-        return "• Явных писем, где нужен ответ или действие, в этом окне не вижу."
-    return "• Отдельных информационных писем без реакции в этом окне не вижу."
+_DECISION = re.compile(
+    r"\b(?:(?<!не )нужно решение|требуется решение|просим (?:решить|ответить|согласовать)|"
+    r"нужен ответ|please (?:reply|approve)|decision required)\b", re.I)
+_PROMOTION = re.compile(
+    r"\b(?:скидк\w*|распродаж\w*|промокод\w*|sale|discount|newsletter|дайджест)\b"
+    r"|\d+\s*%\s*off\b|максимальн\w* бонус", re.I)
+_HTML_NOTICE = re.compile(r"(?:can't|cannot|can’t) display HTML|view (?:this )?email in (?:your )?browser", re.I)
 
 
-def _work_email_remaining_story_line(count: int) -> str:
-    return f"• Ещё {count} {_ru_plural(count, 'сюжет', 'сюжета', 'сюжетов')} этого типа в текущем окне."
+def _decision_pending(subject, preview):
+    if re.search(r"решение (?:уже )?принято|решение больше не требуется|decision (?:already )?made",
+                 preview, re.I):
+        return False
+    return bool(_DECISION.search(preview) or
+                (_DECISION.search(subject) and _work_email_preview_intent(subject, preview) != "resolution"))
 
 
-def _render_work_email_story_section(
-    *,
-    title: str,
-    messages: list[dict],
-    topic_name: str,
-    empty_kind: str,
-    limit: int = 4,
-) -> list[str]:
-    lines = ["", f"<b>{title}</b>"]
-    if not messages:
-        lines.append(_work_email_section_fallback(empty_kind))
-        return lines
-
-    visible_messages = messages[:limit]
-    remaining_count = len(messages) - len(visible_messages)
-    for message in visible_messages:
-        lines.append(_important_line(message, topic_name=topic_name))
-    if remaining_count > 0:
-        lines.append(_work_email_remaining_story_line(remaining_count))
-    return lines
+def _mail_bucket(message, work):
+    subject = _clean_subject(message.get("subject"))
+    preview = _clean_preview_text(message.get("preview"), limit=500)
+    if _decision_pending(subject, preview):
+        return "action"
+    if work and _work_email_story_bucket(message) == "react":
+        return "action"
+    if message.get("is_low_signal") or (not work and
+            (_PROMOTION.search(subject) or _HTML_NOTICE.search(preview))):
+        return "background"
+    return "info"
 
 
 def render_mailbox_digest(
@@ -1170,87 +960,44 @@ def render_mailbox_digest(
     model_meta: ModelMeta,
     topic_name: str = "",
 ) -> str:
-    total_threads = len({str(message.get("thread_id") or "") for message in messages if str(message.get("thread_id") or "").strip()})
-    storyline_messages = _storyline_messages(messages)
-    important_story_messages = _storyline_messages([message for message in messages if not bool(message.get("is_low_signal"))])
-    total_senders = len(_sender_counts(messages))
-    low_signal_count = sum(1 for message in messages if bool(message.get("is_low_signal")))
+    work = _is_work_email_topic(topic_name)
+    stories = _storyline_messages(messages)
+    groups = {"action": [], "info": [], "background": []}
+    for story in stories:
+        groups[_mail_bucket(story, work)].append(story)
 
-    lines = [
-        f"📮 <b>{escape(_digest_title(digest_type))}</b> | {_fmt_window(window_start, window_end)}",
-        f"• Окно: {_fmt_window(window_start, window_end)}",
-        f"• Всего писем: <b>{len(messages)}</b>",
-        f"• Всего тредов: <b>{total_threads}</b>",
-        f"• Сюжетов: <b>{len(storyline_messages)}</b>",
-        f"• Отправителей: <b>{total_senders}</b>",
-        f"• Важных сюжетов: <b>{len(important_story_messages)}</b> · low-signal: <b>{low_signal_count}</b>",
-    ]
+    window = _fmt_window(window_start, window_end).replace("Europe/Moscow", "МСК")
+    edition = {"morning": " · утро", "editorial": " · итоги дня"}.get(digest_type, "")
+    title = "Рабочая почта" if work else "Личная почта"
+    lines = [f"{'💼' if work else '📬'} <b>{title}{edition}</b> · {escape(window)}",
+             f"<i>Писем: {len(messages)} · сюжетов: {len(stories)}</i>"]
+    if not stories:
+        return "\n".join([*lines, "", "Новых писем за это окно не было."])
 
-    if not messages:
-        lines.append("")
-        lines.append("<b>Главное</b>")
-        lines.append("• Новых писем за это окно не было.")
-        lines.append("")
-        lines.append(_model_line(model_meta))
-        return _sanitize_html("\n".join(lines).strip())
+    for bucket, heading in [("action", "🔔 <b>Нужно реагировать</b>"),
+                            ("info", "📌 <b>Для информации</b>")]:
+        items = groups[bucket]
+        if not items:
+            continue
+        lines.extend(["", heading])
+        visible = items if bucket == "action" else items[:5]
+        for message in visible:
+            lines.extend(_story_line(message, topic_name=topic_name))
+            lines.append("")
+        if len(items) > len(visible):
+            lines.append(f"<i>Других информационных сюжетов: {len(items) - len(visible)}.</i>")
 
-    lines.append("")
-    lines.append("<b>Сюжеты</b>")
-    visible_messages = storyline_messages[:10]
-    remaining_messages = storyline_messages[10:]
-    for message in visible_messages:
-        lines.extend(_story_line(message, topic_name=topic_name))
-    if remaining_messages:
-        remaining_line = _remaining_messages_line(remaining_messages)
-        if remaining_line:
-            lines.append(remaining_line)
-
-    if _is_work_email_topic(topic_name):
-        reacting_story_messages = [
-            message for message in important_story_messages if _work_email_story_bucket(message) == "react"
-        ]
-        informational_story_messages = [
-            message for message in important_story_messages if _work_email_story_bucket(message) == "info"
-        ]
-        lines.extend(
-            _render_work_email_story_section(
-                title="Нужно реагировать",
-                messages=reacting_story_messages,
-                topic_name=topic_name,
-                empty_kind="react",
-            )
-        )
-        lines.extend(
-            _render_work_email_story_section(
-                title="Для информации",
-                messages=informational_story_messages,
-                topic_name=topic_name,
-                empty_kind="info",
-            )
-        )
-        for line in _supporting_insights(messages):
-            lines.append(line)
-    else:
-        lines.append("")
-        lines.append("<b>Что важного</b>")
-        if important_story_messages:
-            for line in [_important_line(message, topic_name=topic_name) for message in important_story_messages[:4]]:
-                lines.append(line)
-            for line in _supporting_insights(messages):
-                lines.append(line)
-        else:
-            for line in _supporting_insights(messages, limit=3):
-                lines.append(line)
-            if lines[-1] == "<b>Что важного</b>":
-                lines.append("• Явно важных писем в этом окне не вижу.")
-
-    lines.append("")
-    lines.append(_model_line(model_meta))
-    return _sanitize_html("\n".join(lines).strip())
+    background = groups["background"]
+    if background:
+        names = list(dict.fromkeys(_normalize_sender_text(m.get("sender_display")) for m in background))
+        senders = ", ".join(escape(name) for name in names[:4])
+        more = f" и ещё {len(names) - 4}" if len(names) > 4 else ""
+        lines.extend(["", "🗞 <b>Рассылки и фон</b>", f"Сюжетов: {len(background)} · {senders}{more}"])
+    return "\n".join(lines).replace("\n\n\n", "\n\n").strip()
 
 
 def _split_text(text: str) -> list[str]:
-    if len(text) <= MAX_MSG_LEN:
+    if len(text.encode("utf-16-le")) // 2 <= MAX_MSG_LEN:
         return [text]
 
     chunks: list[str] = []
@@ -1264,7 +1011,7 @@ def _split_text(text: str) -> list[str]:
             for start in range(0, len(block), MAX_MSG_LEN):
                 chunks.append(block[start : start + MAX_MSG_LEN].strip())
             continue
-        if len(current) + len(block) > MAX_MSG_LEN:
+        if len((current + block).encode("utf-16-le")) // 2 > MAX_MSG_LEN:
             if current:
                 chunks.append(current.strip())
             current = block
@@ -1283,7 +1030,22 @@ def _apply_part_headers(chunks: list[str]) -> list[str]:
 
 
 async def post_html_message(text: str) -> bool:
-    from benka_integrations.legacy_delivery import post_text
+    import asyncio
+    import hashlib
+    from functools import partial
+    from benka_integrations.config import load_manifest
+    from benka_integrations.delivery import send
+    from benka_integrations.queue import connection
+    from benka_integrations.tasks_telegram import transmit
+
+    config = load_manifest()
+    target = f"telegram:{SUPERGROUP_ID}:{TOPIC_ID}"
+    client = connection(config)
+    format_id = "mail-html-v1"
     for chunk in _apply_part_headers(_split_text(text)):
-        await post_text(chunk, chat_id=SUPERGROUP_ID, topic_id=TOPIC_ID)
+        digest = hashlib.sha256(chunk.encode()).hexdigest()
+        identity = f"{os.environ['BENKA_RUN_ID']}:{target}:{digest}"
+        await asyncio.to_thread(send, client, config, delivery_id=identity, target=target,
+                                text=chunk, transport=partial(transmit, format_id=format_id),
+                                format_id=format_id)
     return True

@@ -393,3 +393,19 @@ current cursors, sessions and delivery receipts to avoid replaying completed edi
 The VPS image passed the poster tests and the running worker passed the credential and route
 checks. Telegram confirmed the configured forum and bot membership. An actual scheduled
 delivery is verified separately by its confirmed message IDs and returned entity types.
+
+### Mailbox renderer rollout (2026-12-09)
+
+The personal and work email workers share `benka-hermes:mail-ad01b7c05c8f15c6` via
+`BENKA_EMAIL_IMAGE`. Both previously ran the shared Olympus image. Before switching, the
+two idle workers were stopped and their AgentMail and worker state were backed up cold
+and checksummed. The candidate passed 12 offline renderer tests on the VPS. A read-only
+replay of the 16:00 Moscow editions verified both topic allowlists and rendered one part
+per mailbox. The work edition had one actionable story out of four. Live scheduled
+publication and Telegram client display are verified separately from replay.
+
+To roll back, remove the email image override in the private production Compose
+environment, verify the resolved image, then recreate only `worker-email-personal` and
+`worker-email-work` with `--no-deps`. Preserve current cursors and delivery receipts.
+When moving the shared runtime forward, include the renderer changes and retire this
+override after checking both mailbox windows.

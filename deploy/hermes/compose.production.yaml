@@ -171,6 +171,7 @@ services:
 
   worker-email-personal:
     <<: *runtime
+    image: ${BENKA_EMAIL_IMAGE:-${BENKA_RUNTIME_IMAGE:?}}
     command: [worker]
     env_file: ["${BENKA_STATE_ROOT:?}/private/bridges/agentmail-personal.env"]
     environment: {BENKA_MODEL_PROVIDERS_FILE: /run/benka/model-providers.json}
@@ -187,6 +188,7 @@ services:
 
   worker-email-work:
     <<: *runtime
+    image: ${BENKA_EMAIL_IMAGE:-${BENKA_RUNTIME_IMAGE:?}}
     command: [worker]
     env_file: ["${BENKA_STATE_ROOT:?}/private/bridges/agentmail-work.env"]
     environment: {BENKA_MODEL_PROVIDERS_FILE: /run/benka/model-providers.json}

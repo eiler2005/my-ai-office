@@ -128,11 +128,11 @@ class FooterRenderingTests(unittest.TestCase):
         )
 
         self.assertNotIn("<b>От кого</b>", html)
-        self.assertIn("• Сюжетов: <b>2</b>", html)
-        self.assertIn("<b>Сюжеты</b>", html)
-        self.assertIn("<b>Что важного</b>", html)
+        self.assertIn("сюжетов: 2", html)
+        self.assertNotIn("<b>Сюжеты</b>", html)
+        self.assertNotIn("<b>Что важного</b>", html)
         self.assertNotIn("<b>Нужно реагировать</b>", html)
-        self.assertNotIn("<b>Для информации</b>", html)
+        self.assertIn("<b>Для информации</b>", html)
         self.assertIn("• 11:26 — <b>portal@cinimex.ru</b> — Компания «Синимекс» и Росгосстрах получили премию Finnext за совместный проект. Вложения: 1.", html)
         self.assertIn("• 11:26 — <b>portal@cinimex.ru</b> — Компания «Синимекс» и Росгосстрах получили премию Finnext за совместный проект.", html)
         self.assertNotIn("Отправлено:", html)
@@ -204,11 +204,11 @@ class FooterRenderingTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "• 18:31 — <b>Дмитрий Селищев (d.selishev@cinimex.ru)</b> — Будет в отпуске 16–17 апреля; по срочным вопросам лучше звонить; в VK Teams будет появляться нерегулярно.",
+            "• 18:31 — <b>Дмитрий Селищев</b> — Будет в отпуске 16–17 апреля; по срочным вопросам лучше звонить; в VK Teams будет появляться нерегулярно.",
             html,
         )
         self.assertIn(
-            "• 17:58 — <b>Google Calendar от имени Sergei Mazin (sergei.mazin@cinimex.ru)</b> — Обновлён или переотправлен инвайт на встречу «Cinimex | Еженедельная встреча».",
+            "• 17:58 — <b>Google Calendar от имени Sergei Mazin</b> — Обновлён инвайт на встречу «Cinimex | Еженедельная встреча».",
             html,
         )
 
@@ -258,8 +258,8 @@ class FooterRenderingTests(unittest.TestCase):
             "• 10:24 — <b>Google Calendar от имени Denis Ermilov</b> — Обновлён инвайт на встречу «Синимекс | Ариэль Инокс». Вложения: 2.",
             html,
         )
-        self.assertIn(
-            "• 10:24 — <b>Google Calendar от имени Denis Ermilov (denis.ermilov@cinimex.ru)</b> — Обновлён или переотправлен инвайт на встречу «Синимекс | Ариэль Инокс».",
+        self.assertNotIn(
+            "• 10:24 — <b>Google Calendar от имени Denis Ermilov (denis.ermilov@cinimex.ru)</b> — Обновлён инвайт на встречу «Синимекс | Ариэль Инокс».",
             html,
         )
 
@@ -354,7 +354,7 @@ class FooterRenderingTests(unittest.TestCase):
         )
 
         self.assertIn("<b>Нужно реагировать</b>", html)
-        self.assertIn("<b>Для информации</b>", html)
+        self.assertNotIn("<b>Для информации</b>", html)
         self.assertNotIn("<b>Что важного</b>", html)
         self.assertIn(
             "• 14:15 — <b>Литус Татьяна Юрьевна</b> — Запрос на усиление команды по ПР-2952: требуется аналитик; нужно быстро ответить, кого можно выделить или как закрыть запрос. Вложения: 1.",
@@ -368,7 +368,7 @@ class FooterRenderingTests(unittest.TestCase):
             "• 14:05 — <b>Points Lab</b> — BI есть, ясности нет: что сломано между отчетом и решением; нужно уточнить, что именно сломано и где разрыв.",
             html,
         )
-        self.assertIn(
+        self.assertNotIn(
             "• Отдельных информационных писем без реакции в этом окне не вижу.",
             html,
         )
@@ -421,7 +421,7 @@ class FooterRenderingTests(unittest.TestCase):
             html,
         )
         self.assertIn(
-            "• 10:52 — <b>Дмитрий Селищев (d.selishev@cinimex.ru)</b> — Будет в отпуске 21–22 апреля; по срочным вопросам лучше звонить; нужно учесть отсутствие в планировании и срочных коммуникациях.",
+            "• 10:52 — <b>Дмитрий Селищев</b> — Будет в отпуске 21–22 апреля; по срочным вопросам лучше звонить; нужно учесть отсутствие в планировании и срочных коммуникациях.",
             html,
         )
         react_section = html.split("<b>Нужно реагировать</b>", 1)[1].split("<b>Для информации</b>", 1)[0]
@@ -431,7 +431,7 @@ class FooterRenderingTests(unittest.TestCase):
             react_section,
         )
         self.assertIn(
-            "• 10:52 — <b>Дмитрий Селищев (d.selishev@cinimex.ru)</b> — Будет в отпуске 21–22 апреля; по срочным вопросам лучше звонить; нужно учесть отсутствие в планировании и срочных коммуникациях.",
+            "• 10:52 — <b>Дмитрий Селищев</b> — Будет в отпуске 21–22 апреля; по срочным вопросам лучше звонить; нужно учесть отсутствие в планировании и срочных коммуникациях.",
             info_section,
         )
 
@@ -566,16 +566,40 @@ class FooterRenderingTests(unittest.TestCase):
             ),
         )
 
-        self.assertIn("• Сюжетов: <b>1</b>", html)
+        self.assertIn("сюжетов: 1", html)
         self.assertEqual(html.count("ВТБ - СМХ. Заявка консультации"), 1)
         self.assertIn(
             "• 17:17 — <b>Шевченко Галина</b> — ВТБ - СМХ. Заявка консультации: акт юристы уже не смотрят, поэтому можно двигаться дальше. Вложения: 1. В окне: ещё 2 похожих письма.",
             html,
         )
-        self.assertIn(
+        self.assertNotIn(
             "• 17:17 — <b>Шевченко Галина</b> — Акт юристы уже не смотрят, поэтому можно двигаться дальше. В окне: ещё 2 похожих письма.",
             html,
         )
+
+    def test_decision_due_in_low_signal_thread_and_promotional_deadline(self):
+        def render(topic, messages):
+            now = datetime.now(timezone.utc)
+            return render_mailbox_digest(digest_type="interval", window_start=now, window_end=now,
+                                         topic_name=topic, messages=messages, important_messages=[],
+                                         model_meta=ModelMeta(model_id="agentmail-direct", tier="primary"))
+
+        decision = dict(subject="Закрытие года", sender_display="Finance",
+                        preview="Нужно решение до 10 декабря включительно.", is_low_signal=True)
+        mail = render("work-email", [decision])
+        self.assertIn("<b>Нужно реагировать</b>", mail)
+        self.assertIn("Закрытие года — Нужно решение до 10 декабря включительно", mail)
+        self.assertEqual(mail.count("Finance"), 1)
+        self.assertNotIn("маршрут", mail)
+        resolved = dict(decision, subject="Нужно решение до 10 декабря", preview="Решение уже принято.")
+        self.assertNotIn("<b>Нужно реагировать</b>", render("work-email", [resolved]))
+        promo = dict(subject="Ends today: 40% off coats", sender_display="Shop", preview="")
+        html_notice = dict(subject="Weekly", sender_display="School", preview="Your client can't display HTML emails.")
+        mail = render("inbox-email", [promo, html_notice])
+        self.assertIn("Рассылки и фон", mail)
+        self.assertIn("Shop, School", mail)
+        self.assertNotIn("40%", mail)
+        self.assertNotIn("display HTML", mail)
 
 
 if __name__ == "__main__":
