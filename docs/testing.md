@@ -145,6 +145,13 @@ nothing about the conditions where defects actually appear. See
 
 ## Running locally
 
+For a Hermes version change, compare both interpreters on identical Benka sources. The
+[Olympus plan](hermes/olympus-upgrade.md#3-run-the-compatibility-tests) records the
+two-release run. The [Monday regression](../tests/hermes/test_runtime_upgrade_cron.py)
+exercises the native scheduler and generated queue scripts. The separate
+[cold restore fixture](../tests/upgrades/hermes_state_roundtrip.py) requires both installed
+interpreters and checks transcripts and cron state across a forward upgrade and a restore.
+
 ```bash
 uv sync --frozen --extra test --extra hermes
 uv run python scripts/test-hermes.py            # all five suites, the local gate

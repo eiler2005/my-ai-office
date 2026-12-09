@@ -43,6 +43,9 @@ memory/CPU/PID limits, and no Docker socket. Container logs are rotated.
 
 ### Runtime upgrade rehearsal
 
+For the planned 0.23.3 to 1.0.0 change, follow the [Olympus upgrade plan](olympus-upgrade.md)
+for the candidate lock, image stamp, state comparison, live checks and rollback sequence.
+
 Export a staged source tree with `scripts/package-hermes-candidate.py`. Extract it on the VPS in
 a private candidate directory with `tar --no-same-owner --same-permissions -xzf` so source modes
 survive the operator's private umask and UID 1000 can read the image. Leave production polling
@@ -191,6 +194,10 @@ shared administrative profile to the family.
 
 ### Changing the agent's instructions
 
+The [daily personal tasks brief](tasks-brief.md#operating-the-pilot) runs a private source
+collector and a separate delivery worker. Its scoped job sync, certificate, topic binding,
+editorial inputs and rollback are documented there.
+
 Hermes stores the rendered system prompt for each session. After deploying an image with a changed
 prompt section or updating a profile's skill files, ask continuing sessions to rebuild their prompt.
 The refresh preserves the session ID and history and takes effect on the next turn.
@@ -241,15 +248,18 @@ HTTP endpoints alongside the new worker.
 `benka_integrations.delivery` runs `hermes send` from the same virtualenv as the worker's Python,
 and only then falls back to `PATH`. Before updating a send-capable worker, verify that
 `/opt/benka/.venv/bin/hermes` exists inside the container.
-Each send gets a short-lived writable Hermes home. It links to the existing read-only gateway
+Each CLI send gets a short-lived writable Hermes home. It links to the existing read-only gateway
 configuration and environment files so the CLI can create its runtime lock without writing into
 the shared mount.
 
+The personal tasks sender uses the Telegram Bot API for rich-text sends and same-message edits.
+It uses the same fixed route, authorization and delivery journal. The Telegram response records
+the message ID, topic, accepted entities and preview settings. [Daily format](tasks-brief.md)
+
 > [!IMPORTANT]
 > An `uncertain` receipt does not mean a confirmed delivery. First check the target Telegram topic,
-> then take a single recorded operator decision about recovery. A successful exit code is not a
-> substitute: only a Hermes response carrying `success` and a `message_id`, with no `skipped`,
-> produces a confirmed receipt.
+> then record the recovery decision. The CLI confirms a successful send with a message ID.
+> The rich-text sender confirms a Telegram message in the configured chat and thread.
 
 ## Schedules and queues
 

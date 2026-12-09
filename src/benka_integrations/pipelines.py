@@ -18,7 +18,10 @@ SERVICES = {"email": "agentmail-email", "telegram": "telethon-digest",
 
 def execute(config, data):
     service = config["worker"]["pipeline"]
-    operation = "poll" if service in SERVICES else "wiki_write" if data.get("action", "").startswith("wiki-") else "index"
+    if service in {"tasks-poll", "tasks-brief"}:
+        operation = "poll" if service == "tasks-poll" else "send"
+    else:
+        operation = "poll" if service in SERVICES else "wiki_write" if data.get("action", "").startswith("wiki-") else "index"
     require_active(config, operation)
     logs = Path(config.get("private_log_root", "/state/worker-logs"))
     logs.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -46,6 +49,10 @@ def main():
     os.environ["BENKA_RUN_ID"] = data["run_id"]
     from .queue import connection
     client = connection(config)
+    if service in {"tasks-poll", "tasks-brief"}:
+        from .tasks_brief import run
+        run(config, client, data)
+        return
     if service == "maintenance":
         from .maintenance import run
         run(config, client, data)

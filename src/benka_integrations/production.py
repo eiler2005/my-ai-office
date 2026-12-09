@@ -289,6 +289,9 @@ def refresh_schedules(source: Path, destination: Path) -> dict[str, int]:
         raise ValueError("Existing production schedule receipt is not valid")
 
     schedules = _schedule_manifest(source, "/state/hermes/benka/activation/schedules.json")
+    if (private / "tasks" / "collector.json").is_file():
+        from .job_registry import build
+        schedules["jobs"].update(build({"timezone": "Europe/Moscow", "tasks_brief": {"enabled": True}})["jobs"])
     schedules.update({
         "mode": "production",
         "enabled_operations": ["enqueue"],

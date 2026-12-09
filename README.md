@@ -12,7 +12,7 @@
   <a href="https://github.com/NousResearch/hermes-agent"><img src="https://img.shields.io/badge/Runtime-Hermes_Agent-64dac7?style=flat-square" alt="Hermes Agent runtime"></a>
   <a href="src/benka_integrations"><img src="https://img.shields.io/badge/Integrations-Python_3.14-8cbaf3?style=flat-square" alt="Python 3.14 integrations"></a>
   <a href="deploy/hermes"><img src="https://img.shields.io/badge/Deployment-13_containers-8cbaf3?style=flat-square" alt="Thirteen container Docker Compose deployment"></a>
-  <a href="docs/adr/"><img src="https://img.shields.io/badge/Decisions-12_ADRs-b8a4d4?style=flat-square" alt="Twelve architecture decision records"></a>
+  <a href="docs/adr/"><img src="https://img.shields.io/badge/Decisions-13_ADRs-b8a4d4?style=flat-square" alt="Thirteen architecture decision records"></a>
   <a href="#memory-that-improves-with-work"><img src="https://img.shields.io/badge/Knowledge-Wiki_%2B_Graph_RAG-e8be7b?style=flat-square" alt="Wiki and graph retrieval"></a>
 </p>
 
@@ -38,7 +38,7 @@ Benka runs on [Hermes Agent](https://github.com/NousResearch/hermes-agent). The 
 | **Sources** | 2 mailboxes · ~150–200 Telegram channels · 7 research platforms |
 | **Surfaces** | 12 purpose-specific Telegram destinations, plus CLI and a dashboard |
 | **Verification** | 209 checks recorded at cutover on the VPS · [28 test modules](docs/testing.md) |
-| **Decisions on record** | [12 ADRs](docs/adr/) with alternatives and costs |
+| **Decisions on record** | [13 architecture decisions](docs/adr/) with alternatives and costs |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/c4-context-dark.svg">

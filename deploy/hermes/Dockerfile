@@ -29,8 +29,8 @@ COPY deploy/hermes/openai-web-shared-auth.patch /tmp/openai-web-shared-auth.patc
 RUN git apply --recount --directory=vendor/hermes-agent /tmp/openai-web-shared-auth.patch
 RUN .venv/bin/python vendor/hermes-agent/scripts/write_install_stamp.py \
     --output vendor/hermes-agent/install-stamp.json --source docker --distribution docker \
-    --update-mechanism external --base-version 0.23.3 --distance 0 \
-    --commit caafe5389ae585ef77387a962aee05b1bcf17029
+    --update-mechanism external --base-version 1.0.0 --distance 0 \
+    --commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d
 COPY artifacts ./artifacts
 COPY plugins ./plugins
 COPY skills ./skills
@@ -56,7 +56,7 @@ USER root
 WORKDIR /opt/benka
 RUN uv sync --frozen --extra test --extra hermes --no-dev
 COPY tests ./tests
-COPY scripts/test-hermes.py scripts/verify-hermes-contract.py scripts/verify-redis-vps.py scripts/lightrag-ingest.sh ./scripts/
+COPY scripts/test-hermes.py scripts/verify-hermes-contract.py scripts/verify-redis-vps.py scripts/lightrag-ingest.sh scripts/prepare-tasks-brief.py ./scripts/
 USER 1000:1000
 ENTRYPOINT ["python", "/opt/benka/scripts/test-hermes.py"]
 

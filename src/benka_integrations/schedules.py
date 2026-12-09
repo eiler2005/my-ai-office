@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from .config import load_manifest, require_active
 
 
-def sync(config, home: Path, *, api=None, activate=False):
+def sync(config, home: Path, *, api=None, activate=False, only=None):
     if config["mode"] == "standby":
         if activate:
             raise PermissionError("A standby candidate cannot activate schedules")
@@ -36,6 +36,8 @@ def sync(config, home: Path, *, api=None, activate=False):
     prepared = []
     desired = set()
     for name, spec in config.get("jobs", {}).items():
+        if only is not None and name not in only:
+            continue
         if not re.fullmatch(r"[a-z0-9-]+", name):
             raise ValueError("Invalid job name")
         if not spec.get("schedule"):
@@ -60,6 +62,8 @@ def sync(config, home: Path, *, api=None, activate=False):
         prepared.append({"name": key, "id": job["id"], "enabled": bool(activate)})
     stale = []
     for name, job in by_name.items():
+        if only is not None and name.removeprefix("benka-") not in only:
+            continue
         if name not in desired:
             api.pause_job(job["id"], reason="Removed from reviewed Benka schedule manifest")
             stale.append(name)
@@ -77,7 +81,16 @@ def tick(job: str, manifest: str):
     # Fixed cron slots are identified by their local minute; the queue retains
     # the slot claim across worker restarts and duplicate scheduler invocations.
     slot = slot_for(config["jobs"][job]["schedule"], now)
-    enqueue(connection(config), config, job, slot)
+    client = connection(config)
+    if job in {"tasks-poll", "tasks-brief"}:
+        from cron import jobs as native
+        from .tasks_calendar import record_slots
+        try:
+            record_slots(client, native.list_jobs(include_disabled=True), now)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning("Could not refresh the tasks schedule snapshot")
+    enqueue(client, config, job, slot)
     # Empty stdout and local delivery prevent cron from posting a second copy.
 
 

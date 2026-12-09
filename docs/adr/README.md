@@ -24,6 +24,7 @@ that did not survive contact with production.
 | [0010](0010-single-public-listener-with-mtls.md) | Expose exactly one public listener, behind mTLS | Accepted | 2026-06-02 |
 | [0011](0011-verification-on-the-vps-not-in-ci.md) | Verify on the VPS; keep CI to publication safety | Accepted | 2026-09-06 |
 | [0012](0012-vendor-hermes-as-a-pinned-submodule.md) | Vendor Hermes Agent as a pinned Git submodule | Accepted | 2026-08-18 |
+| [0013](0013-compose-the-tasks-brief-from-owned-sources.md) | Compose the morning tasks brief from sources that own the facts | Accepted | 2026-12-01 |
 
 **Status values.** `Proposed` — written but not acted on. `Accepted` — in force. `Superseded by
 ADR-NNNN` — replaced; the record stays. `Deprecated` — no longer applies and nothing replaced it.

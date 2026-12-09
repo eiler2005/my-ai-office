@@ -20,6 +20,12 @@ class Ctx:
     def register_tool(self, **kwargs):
         pass
 
+    def register_hook(self, name, callback):
+        self.hook = (name, callback)
+
+    def register_telegram_handler(self, factory):
+        self.telegram_handler = factory
+
     def register_system_prompt_section(self, id, content, **kwargs):
         self.sections[id] = content
 

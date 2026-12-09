@@ -86,7 +86,7 @@ def verify_shared_web_auth(home):
                    env=dict(os.environ, HERMES_HOME=str(profile)), check=True, timeout=20)
 
 
-def main():
+def main(expected_version, expected_commit):
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="benka-native-contract-") as temporary:
         home = Path(temporary).resolve()
@@ -112,8 +112,10 @@ def main():
         status = json.loads(registry.get_entry("benka_status", scope=scope).handler({}))
         assert status["mode"] == "standby", status
         from hermes_cli.version_info import get_version_info
-        version = get_version_info().display_version
-        assert version.startswith("0.23.3") and status["hermes_version"] == version, status
+        runtime = get_version_info()
+        assert runtime.display_version == expected_version, (runtime.display_version, expected_version)
+        assert runtime.commit == expected_commit, (runtime.commit, expected_commit)
+        assert status["hermes_version"] == runtime.display_version, status
         from hermes_cli.tools_config import _get_platform_tools
         import yaml
         resolved = _get_platform_tools(yaml.safe_load(config_text), "telegram", include_default_mcp_servers=False)
@@ -152,4 +154,9 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["--probe-shared-web-auth"]:
         probe_shared_web_auth()
     else:
-        main()
+        from argparse import ArgumentParser
+        parser = ArgumentParser(description=__doc__)
+        parser.add_argument("--expect-release", nargs=2, metavar=("VERSION", "COMMIT"),
+                            default=("1.0.0", "2e0157dd930767521e3f9ed1a7f61a7b59a0576d"),  # pragma: allowlist secret -- public upstream Git commit
+                            help="Check the exact version and peeled commit of a rehearsal target")
+        main(*parser.parse_args().expect_release)

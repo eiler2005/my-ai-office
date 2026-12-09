@@ -19,6 +19,8 @@ Every recurring job in one table. All times are **`Europe/Moscow`**.
 | Signals | Every 5 min | Rule evaluation over enabled mail and Telegram sources | `signals` |
 | Signals retention | Hourly | Cleanup of old Signals events | Internal |
 | Last30Days | 07:00 | The enabled research preset; the second stays available on request | `last30daysTrend` |
+| Project and editorial poll | 09:15 daily | Four registered projects, saved research and private editorial plans | Private worker cache |
+| Personal tasks brief | 09:30 daily | One Russian brief, including quiet mornings and source outages | Personal `tasks` topic |
 | Personal mail briefing | 08:00, 13:00, 16:00, 20:00 | Morning / interval / editorial summaries | `inbox-email` |
 | Telegram Digest | 08:00, 11:00, 14:00, 17:00, 21:00 | A digest run with its slot and `digest_type` preserved | `telegram-digest` |
 | Work mail briefing | 8 slots, 08:30–19:00 | Work-only summaries with forwarded-sender resolution and triage | `work-email` |
@@ -36,6 +38,8 @@ page.
 07:00  Last30Days — Personal Feed
 08:00  personal mail briefing · Telegram Digest
 08:30  work mail briefing begins
+09:15  project and editorial poll
+09:30  personal tasks brief
 11:00  Telegram Digest
 13:00  personal mail briefing
 14:00  Telegram Digest
@@ -113,6 +117,8 @@ ones, and pauses obsolete jobs. It validates the production receipt and refuses 
 candidate or rehearsal.
 
 ## Related
+
+- [Olympus per-topic cron acceptance](../hermes/olympus-upgrade.md#telegram-cron-acceptance-for-every-scheduled-topic)
 
 - [Operations — schedules and queues](../hermes/operations.md#schedules-and-queues)
 - [Workflows](../workflows.md) — what each job actually does

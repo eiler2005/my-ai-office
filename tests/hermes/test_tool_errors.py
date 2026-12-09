@@ -31,6 +31,12 @@ class Ctx:
     def register_system_prompt_section(self, *args, **kwargs):
         pass
 
+    def register_hook(self, *args):
+        pass
+
+    def register_telegram_handler(self, factory):
+        pass
+
 
 def manifest(tmp_path, **overrides):
     data = {"schema": 1, "mode": "rehearsal", "domain": "sandbox", "data_class": "test",

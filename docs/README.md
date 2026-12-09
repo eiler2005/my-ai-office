@@ -20,6 +20,7 @@ Start from the row that matches why you are here.
 | --- | --- |
 | [Architecture](architecture.md) | Layered business and agent architecture, runtime boundaries, production topology, queue and delivery semantics, models, knowledge, interfaces, recovery. |
 | [TradingView author subscriptions](tradingview-signals-design.md) | Signals rules for new CR and Si ideas, quarterly contracts, chart delivery and recovery. |
+| [Daily tasks brief on Hermes](hermes/tasks-brief.md) | 09:30 personal brief, project polling, writing ideas from existing research, optional dated routines and pilot verification. |
 | [Workflows](workflows.md) | The interactive and background paths traced end to end, plus the catalogue of what runs on each. |
 | [Reliability](reliability.md) | Slot identity, the pending list, delivery receipts, and reconciliation — with the incidents that exercised them. |
 | [Knowledge](knowledge.md) | The five memory layers, why capture is explicit, and how grounded search works. |
@@ -37,12 +38,13 @@ Start from the row that matches why you are here.
 
 | Document | What it covers |
 | --- | --- |
-| [Decision records](adr/) | Twelve ADRs: the situation that forced each decision, what was chosen, what else was considered, and what it still costs. |
+| [Decision records](adr/) | Accepted and proposed decisions with their context, alternatives and costs. |
 
 ### Operations
 
 | Document | What it covers |
 | --- | --- |
+| [Hermes 1.0.0 upgrade plan](hermes/olympus-upgrade.md) | Local comparison, Linux rehearsal, workflow acceptance, single-gateway switch and state-aware rollback. |
 | [Operations](hermes/operations.md) | Build, manifests and modes, profiles, model configuration, schedules and queues, knowledge services, the panel, observation. |
 | [Panel runbook](hermes/panel.md) | The isolated dashboard: mTLS, authentication, WebSocket, certificate maintenance. |
 | [Acceptance record](hermes/acceptance.md) | VPS verification scope, the 209 recorded checks, production fixes, and the gates still open. |

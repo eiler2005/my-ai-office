@@ -9,6 +9,72 @@ activation; this cutover was performed only after a separate instruction from th
 By Denis's instruction, further builds and tests run on the VPS; GitHub Actions is not used for
 them. Production tokens, the production bot, mail, and Syncthing are never used in rehearsal tests.
 
+## Olympus preparation, 2026-12-09
+
+Local source rehearsals on 0.23.3 and 1.0.0 each passed 372 regressions and the native plugin,
+cron, routing and worker-send contract. The patched and stamped Olympus source also passed the
+shared-auth native search probe. A synthetic cold restore carried two profile transcripts and
+two cron definitions across the upgrade and recovered the original state with the old runtime.
+The [upgrade plan](olympus-upgrade.md) records the lock changes, checks and open gates.
+The isolated VPS build of tree `a668ff5fda0aeea4f2d97434416000649efb763d` passed the same
+372 tests, the stamped native contract, offline standby and real Redis restart recovery.
+Both image IDs and the test logs are retained in the private VPS report for that tree.
+An offline comparison with the previous image read five copied databases, 15 sessions,
+227 messages and 28 cron definitions. The candidate dashboard served its index and script
+asset on loopback. SQLite 3.46.1 used DELETE journaling. The online production activation,
+authenticated panel checks, owner Telegram exchange and observation remain open.
+For cron acceptance, record every due topic and reconcile scheduler, worker and Telegram
+evidence using the [slot checklist](olympus-upgrade.md#telegram-cron-acceptance-for-every-scheduled-topic).
+
+The VPS baseline had 28 active native jobs. All 28 matched the reviewed schedule manifest by
+name and expression, used the script-only local dispatch path, and included the tasks pilot.
+No managed job was missing, unexpectedly enabled, or paused. This is registry evidence.
+Per-slot worker outcomes and Telegram receipts are separate release evidence.
+In a read-only 24-hour check on the running 0.23.3 installation, all five Telegram Digest
+slots, four personal mail briefs, eight work mail briefs, one Last30Days run and one tasks
+brief reached completed worker status. Their Telegram deliveries require a separate
+receipt and topic check. Signals had 288 entries requiring reconciliation in one sampled
+window. The source-status ledger showed six healthy sources and one `ChannelPrivateError`.
+The denied source needs restored access. Keep the existing reconciliation entries for review.
+
+## Personal tasks brief pilot, 2026-12-01
+
+The VPS candidate passed the offline regression suites, native Hermes checks and Redis restart
+test. The collector then reached the approved Mac poll endpoint over certificate-verified HTTPS,
+read four registered projects and six commitments, and read both research feeds. A simulated
+next morning with the Mac unavailable retained the observation date and suppressed fresh overdue
+claims. The forum map and personal owner binding matched the fixed delivery route.
+
+The first production brief received a Telegram message ID in the personal tasks topic. Replaying
+the Moscow slot returned the same queue entry and confirmed receipt. Native Hermes scheduled
+the next poll for 09:15 and the next brief for 09:30 Moscow time on December 2. All 26 existing
+scheduled jobs retained their enablement. Eleven other Office services retained their container
+identities while the gateway and dashboard moved to the verified image. A read-only native tool
+probe accepted the configured owner and topic, selected one project and refused another topic.
+The [pilot guide](tasks-brief.md) records the source contract and seven-day observation criteria.
+
+The expanded issue was applied to the original message in the same topic. Telegram returned
+bold, italic, text-link, expandable-blockquote and custom-emoji entities and disabled link
+previews. Repeating the edit returned the same receipt. An incoming owner question about
+Career Copilot had previously gone to the knowledge search. Replaying that recorded question
+through the routed Hermes admission hook selected the commitment due December 8. The sender
+delivered a correction as a reply to the original question. Both upcoming Moscow slots were verified.
+
+The dated format was applied to the original issue and its owner-requested copy.
+Telegram confirmed both original send times, rich formatting, disabled previews and
+four inline choices on each message. The report shows the acceptance time, last bank
+observation, dated source editions and next native job slots. Retrying the update
+returned the same receipts.
+
+The shared Telegram ingress loaded the callback-only plugin and rewired its live
+adapter. The routed personal topic opened the saved writing card. The same read from an
+unrelated topic was refused. A bounded turn of the personal model called the native
+writing tool and read the two observations. The owner-approved first case contains
+the dated Hermes check, the public Reddit discussion and private drafts in both languages.
+The Russian draft has one confirmed message in the personal topic. Callback authorization,
+duplicate taps, cross-card compilation and concurrent draft revisions are exercised with
+isolated test data.
+
 ## Sol routing and worker delivery recovery
 
 On 2026-11-23 the owner renewed Codex OAuth. A bounded turn on the VPS confirmed GPT-6.2 Sol

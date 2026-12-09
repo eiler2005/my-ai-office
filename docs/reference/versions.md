@@ -18,22 +18,22 @@ current.
 | | |
 | --- | --- |
 | **Project** | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) |
-| **Pinned commit** | `caafe5389ae585ef77387a962aee05b1bcf17029` |
-| **Commit date** | 2026-11-19 |
-| **Release tag** | `v0.23.3` |
+| **Pinned commit** | `2e0157dd930767521e3f9ed1a7f61a7b59a0576d` |
+| **Commit date** | 2026-12-08 |
+| **Release tag** | `v1.0.0` |
 | **Package metadata** | `0.0.0`; the image install stamp supplies the release version and commit |
 | **How it is vendored** | Git submodule at `vendor/hermes-agent`, installed via `[tool.uv.sources]` |
 
-**Currency, checked 2026-11-22:** the latest stable upstream release is
-[`v0.23.3`](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.3), the pinned release.
-It descends from the former pin `01ae7a5668ce0fa2efca524a4567cacdd0786c95`
-(Hermes `0.21.0`).
-
-The release brings [unified Gateway session ownership and cron changes](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.0),
-as well as changes to prompt caching, compaction, and SQLite persistence. The runtime build uses
-the [supported Python 3.14 interpreter](https://github.com/NousResearch/hermes-agent/blob/v0.23.3/pyproject.toml)
-and upstream's [pnpm dashboard build](https://github.com/NousResearch/hermes-agent/blob/v0.23.3/Dockerfile).
-The Benka lock reconciles the shared Python packages and preserves upstream's Pillow security override.
+**Currency, checked 2026-12-09:** the latest stable upstream release is
+[`v1.0.0`](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.0), published 2026-12-08.
+The repository pin targets Olympus. The last production release is
+[`v0.23.3`](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.3) while Olympus is in rehearsal.
+The [Olympus upgrade plan](../hermes/olympus-upgrade.md) records the verified target commit,
+dependency changes and results from running the same suites on both releases.
+The runtime build uses the
+[supported Python 3.14 interpreter](https://github.com/NousResearch/hermes-agent/blob/v1.0.0/pyproject.toml)
+and upstream's [pnpm dashboard build](https://github.com/NousResearch/hermes-agent/blob/v1.0.0/Dockerfile).
+The Benka lock adds the Olympus dependencies and preserves upstream's Pillow security override.
 
 See the [runtime upgrade rehearsal](../hermes/operations.md#runtime-upgrade-rehearsal) for checks
 before promoting a new runtime image.

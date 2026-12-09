@@ -56,6 +56,12 @@ def build(source):
         workers[name] = {"pipeline": "maintenance", "stream": "benka:maintenance:" + spec["domain"],
                          "group": "benka-maintenance", "domain": spec["domain"]}
         add(spec["domain"] + "-" + spec["action"], spec["schedule"], name, {"action": spec["action"]})
+    if source.get("tasks_brief", {}).get("enabled") is True:
+        for name, minute in (("tasks-poll", 15), ("tasks-brief", 30)):
+            workers[name] = {"pipeline": name, "stream": "benka:tasks:jobs:" + name,
+                             "group": name + "-workers", "domain": "personal"}
+            add(name, f"{minute} 9 * * *", name, {})
+            jobs[name]["allowed_fields"] = ["manual", "project"]
     cleanup = source.get("signals_cleanup", {})
     if cleanup.get("enabled", False):
         if "signals" not in workers:

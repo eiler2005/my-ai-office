@@ -35,6 +35,8 @@ def enqueue(client, config, job: str, slot: str, fields: dict | None = None):
         payload.update(fields)
     slot_key = hashlib.sha256(f"{job}\0{slot}".encode()).hexdigest()
     payload.update(run_id=f"hermes-{slot_key[:24]}", requested_at=str(int(time.time())), requested_by="hermes")
+    if job in {"tasks-poll", "tasks-brief"} and not slot.startswith("manual:"):
+        payload["scheduled_for"] = slot
     args = [str(spec.get("dedupe_seconds", 90 * 86400))]
     for key, value in payload.items():
         args.extend((key, str(value)))

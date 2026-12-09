@@ -5,6 +5,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [2026-12-09]
+
+### Added
+
+- Documented the Hermes 1.0.0 upgrade rehearsal, production switch and rollback. Compared
+  372 local regressions on each release, including five Monday scheduler-to-queue cases.
+- Added a two-interpreter session and cron restore test. The native contract verifier now
+  checks the exact release and commit, including an explicitly selected rehearsal target.
+
+### Changed
+
+- Pinned the candidate runtime to Hermes 1.0.0, updated the Python lock and verified the
+  Linux images, 372 regressions, Redis recovery and the offline state comparison on the VPS.
+
+## [2026-12-01]
+
+### Added
+
+- Added dated project acceptance, report delivery and next native job slots to the tasks
+  brief. Its private Telegram choices now collect owner observations, source editions and
+  versioned drafts for a Russian Telegram post and a longer English HackerNoon article.
+
+- Adopted the expanded Russian Telegram format for the personal tasks topic, with
+  expandable project evidence, linked research and disabled previews. Routine questions
+  about deadlines use Hermes' authenticated admission hook and the Radar bank.
+
+- Implemented the personal project poll and daily tasks brief as separate Hermes jobs. The
+  personal topic supports dated status, scoped refresh, research summaries and private outlines.
+  Delivery uses a frozen daily message and the existing Telegram receipt journal.
+
+### Documentation
+
+- Documented the daily 09:30 personal [tasks brief](docs/hermes/tasks-brief.md), deployment steps,
+  source privacy, editorial selection and acceptance criteria.
+
 ## [2026-11-26]
 
 ### Added
