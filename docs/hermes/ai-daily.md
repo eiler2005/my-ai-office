@@ -223,6 +223,16 @@ production image passed 26 edition and publisher tests with networking disabled.
 reader, renderer, tests and roster matched the local files by SHA-256. The registry showed
 one AI job due at 10:00 Moscow and five enabled general Telegram slots.
 
+### Scheduled edition recovery on 10 December 2026
+
+The native cron enqueued the 10:00 Moscow issue at 10:00:21. A screening batch exceeded the model
+deadline, and the worker moved the issue to reconciliation at 10:09:47. There was no frozen edition
+or delivery receipt. After deploying the fix to the Telegram worker, the operator replayed the
+original scheduled envelope with its original cutoff and run ID. All five screening batches
+completed. The worker selected 11 stories, including one Project Radar article, and Telegram
+confirmed both parts in the dedicated topic at 10:40:46 Moscow time. The operator recorded the
+resolution against the failed queue entry and verified the next native slot.
+
 ## Quality checks
 
 Use the [digest regression checks](../testing.md#digest-regression-checks) and exercise the AI
