@@ -55,6 +55,14 @@ def source(key="tg:1:123", *, url="https://t.me/test/123", links=()):
     return ai_daily.Source(key, "Publisher & Lab", url, END - timedelta(seconds=1), "example", links)
 
 
+def long_view(**changes):
+    return {"topic_key": "who-teaches-junior-staff", "title": "Кто вырастит следующего эксперта?",
+            "case": "Операторы получили подсказки при разборе сложных обращений.",
+            "change": "Если типовые случаи возьмёт модель, у новичков будет меньше возможностей узнать, где правила расходятся с практикой.",
+            "conclusion": "Команде стоит оставить время на разбор исключений и проверять, кто способен решать их самостоятельно.",
+            "refs": ["d1"], "proof": SUMMARY[:46].strip(), **changes}
+
+
 class EditionContractTests(unittest.TestCase):
     def test_application_and_learning_require_source_evidence(self):
         def pack(ref, text):
@@ -204,6 +212,77 @@ class EditionContractTests(unittest.TestCase):
 
 
 class EditionRunTests(unittest.IsolatedAsyncioTestCase):
+    async def test_long_view_requires_current_evidence_and_skips_empty_or_repeated_topics(self):
+        cards = ai_daily._dedup([story()], {"s0001": source()}, [])
+        old = dict(cards[0], event_key="other-pilot")
+        previous = [(END - timedelta(days=8),
+                     {"long_view": long_view(basis="old-case"), "status": "confirmed", "stories": []}),
+                    (END - timedelta(days=1), {"status": "confirmed", "stories": [old]})]
+        for edit in (None, long_view(), long_view(topic_key="new-question", refs=["w1"]),
+                     long_view(topic_key="new-question", proof="Этого нет в источнике"),
+                     long_view(topic_key="new-question", refs=["d1", "d1"]),
+                     long_view(topic_key="new-question", change=SUMMARY)):
+            with self.subTest(edit=edit), patch("benka_integrations.models.run_agent_json",
+                                                return_value=SimpleNamespace(payload={"long_view": edit})):
+                self.assertIsNone(await ai_daily._review_long_view(cards, previous, {}, END))
+        new_draft = long_view(topic_key="training-on-exceptions", title="Кому поручат разбор исключений?",
+                              conclusion="На сложных обращениях важно проверять навыки обеих смен.",
+                              refs=["d1", "w1"])
+        previous[0] = (END - ai_daily.LONG_VIEW_INTERVAL, previous[0][1])
+        with patch("benka_integrations.models.run_agent_json",
+                   return_value=SimpleNamespace(payload={"long_view": new_draft})):
+            accepted = await ai_daily._review_long_view(cards, previous, {}, END)
+        self.assertEqual(accepted["topic_key"], new_draft["topic_key"])
+        self.assertEqual(accepted["basis"], cards[0]["event_key"])
+
+    async def test_scheduled_long_view_freezes_limits_weekly_cadence_and_escapes_html(self):
+        cards = ai_daily._dedup([story()], {"s0001": source()}, [])
+        draft = long_view(title="Поддержка & обучение <в команде>")
+        request = {"window_end": END.isoformat()}
+        client = Telethon({C1: [telegram(1, START, "AI research today")]})
+        with tempfile.TemporaryDirectory() as temporary, patch.object(ai_daily, "STATE_DIR", Path(temporary)), \
+                patch.object(ai_daily, "edit_sources", AsyncMock(return_value=cards)), \
+                patch("benka_integrations.models.run_agent_json",
+                      return_value=SimpleNamespace(payload={"long_view": draft})) as editor, \
+                patch.object(ai_daily, "_deliver", side_effect=[RuntimeError("interrupted"), ["42"], ["43"]]) as send, \
+                patch.dict("os.environ", {"DIGEST_SUPERGROUP_ID": "-1009999"}):
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                await ai_daily.run_ai_daily(request, catalog(ch(C1)), client)
+            pending = send.call_args.args[0]
+            html = "\n".join(pending["chunks"])
+            self.assertIn("Длинный взгляд", html)
+            self.assertIn("Поддержка &amp; обучение &lt;в команде&gt;", html)
+            for label in ("Что видно сейчас", "Что меняется", "Мой вывод"):
+                self.assertIn(f"<b>{label}</b>", html)
+            self.assertIn('<b>Publisher &amp; Lab</b> <a href="https://t.me/test/123">→</a>', html)
+            for chunk in pending["chunks"]:
+                ET.fromstring("<root>" + chunk + "</root>")
+            self.assertNotIn("proof", pending["long_view"])
+
+            next_day = {"window_end": (END + timedelta(days=1)).isoformat()}
+            next_client = Telethon({C1: [telegram(2, END, "AI research tomorrow")]})
+            preview = await ai_daily.run_ai_daily({**next_day, "dry_run": True}, catalog(ch(C1)), next_client)
+            self.assertNotIn("Длинный взгляд", preview["preview"])
+            await ai_daily.run_ai_daily(request, catalog(ch(C1)))
+            self.assertEqual(send.call_args.args[0]["chunks"], pending["chunks"])
+            await ai_daily.run_ai_daily(next_day, catalog(ch(C1)), next_client)
+            self.assertNotIn("Длинный взгляд", "\n".join(send.call_args.args[0]["chunks"]))
+            editor.assert_called_once()
+
+    async def test_long_view_editor_failure_leaves_daily_news_available(self):
+        from benka_integrations.models import AgentRunError
+
+        cards = ai_daily._dedup([story()], {"s0001": source()}, [])
+        with tempfile.TemporaryDirectory() as temporary, patch.object(ai_daily, "STATE_DIR", Path(temporary)), \
+                patch.object(ai_daily, "edit_sources", AsyncMock(return_value=cards)), \
+                patch("benka_integrations.models.run_agent_json", side_effect=AgentRunError("timeout")):
+            preview = await ai_daily.run_ai_daily({"window_end": END.isoformat(), "dry_run": True},
+                                                 catalog(ch(C1)), Telethon({C1: [telegram(1, START)]}))
+            self.assertEqual(preview["status"], "dry_run")
+            self.assertIn(cards[0]["title"], preview["preview"])
+            self.assertNotIn("Длинный взгляд", preview["preview"])
+            self.assertEqual(list(Path(temporary).glob("*.json")), [])
+
     async def test_author_article_only_edition_freezes_on_first_send(self):
         import radar_reading as radar
 
@@ -363,7 +442,7 @@ class EditionRunTests(unittest.IsolatedAsyncioTestCase):
             persisted = json.loads(frozen.read_text())
             self.assertEqual(persisted["status"], "pending")
             self.assertIn("Неполный охват", persisted["chunks"][0])
-            self.assertEqual(ai_daily._history(END, exclude=None), [])
+            self.assertEqual(ai_daily._recent_editions(END, exclude=None)[0][1]["status"], "pending")
             result = await ai_daily.run_ai_daily(data, picked)
             self.assertEqual(result["status"], "confirmed")
             self.assertEqual(result["message_ids"], ["92"])
@@ -371,7 +450,7 @@ class EditionRunTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result, again)
             self.assertEqual(send.call_count, 2)
             edit.assert_awaited_once()
-            self.assertEqual(ai_daily._history(END, exclude=None), expected)
+            self.assertEqual(ai_daily._recent_editions(END, exclude=None)[0][1]["stories"], expected)
             self.assertEqual(persisted["chunks"], json.loads(frozen.read_text())["chunks"])
 
 

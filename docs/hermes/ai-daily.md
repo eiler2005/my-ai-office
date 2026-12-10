@@ -71,6 +71,25 @@ instructional material and 16 mentioning practical applications. It checks them 
 confirmed history. Repeated stories, unsupported outcomes and incomplete proposals are omitted.
 An unavailable optional review leaves the validated edition available for delivery.
 
+### Long View
+
+The optional **Long View** column uses a concrete case from the current AI Digest to explain a
+change that could play out over five to ten years in a profession, institution, market or culture.
+It can use up to 16 confirmed stories from the preceding week for context, including validated
+Project Radar articles when available. It uses only these inputs and the evidence already collected
+for the current edition. Its opening names the observed case and links to the source. It then
+explains who may change their behavior and why, followed by Benka's own conditional conclusion.
+The model must cite one to three supplied references and provide a verifiable excerpt for the
+opening case. Benka leaves that excerpt out of the Telegram copy.
+
+The existing daily job makes a single bounded editorial call when a validated edition is available
+and at least seven days separate it from any scheduled Long View already frozen for delivery.
+The column uses the same slot and immutable Telegram parts as the edition. A pending delivery
+reserves its slot to avoid a second column while the first is being reconciled. Recent editions
+also prevent reusing the same topic or case. If the editor finds no substantial argument, returns
+unsupported content or fails, the daily edition still goes out. Previews can render the column
+without sending or reserving a slot. Published pilots omit it.
+
 ### What the Project Radar authors are writing
 
 Set `ai_daily.radar_reading` to `true` in the private Telethon catalog to enable this section
@@ -244,6 +263,8 @@ Check approved versus excluded broadcast sources,
 fixed time boundaries, delayed or legacy queue envelopes, accurate counts, insufficient coverage,
 and stale or incomplete Last30Days reports. Inspect that each claim and update has evidence, repeated
 coverage is merged, region is assigned by event, and source URLs do not expose credentials. Render
-multi-part Telegram HTML with working links, balanced tags, and previews disabled. A preview or
+multi-part Telegram HTML with working links, balanced tags, and previews disabled. Verify that
+the Long View omits quiet material, distinguishes evidence from opinion and skips a second
+column during the seven-day interval, including during delivery recovery. A preview or
 fixture test shows content and routing intent, not a confirmed Telegram receipt or a closed
 [production acceptance gate](acceptance.md).

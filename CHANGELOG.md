@@ -15,6 +15,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Added an optional [Long View column](docs/hermes/ai-daily.md#long-view) to AI Digest. A concrete
+  sourced case grounds a five-to-ten-year scenario and a separate editorial conclusion. The
+  existing daily job omits the column when evidence is weak and limits it to once in seven days.
+
 - The daily AI Digest checks the [Project Radar reading list](docs/hermes/ai-daily.md#what-the-project-radar-authors-are-writing)
   for new public articles. Each selected piece has an attributed summary, evidence-backed takeaways,
   a reason to read and a link to the original. Quiet days omit the section.

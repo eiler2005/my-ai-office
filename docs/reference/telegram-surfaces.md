@@ -252,6 +252,11 @@ short **Why read it** line. Render the labels in Russian. End with the actual au
 the original. Attribute measurements to their source and distinguish the author's interpretation
 from an observed result. A quiet day has no heading for this section.
 
+The optional **🔭 Long View** goes after the news and Project Radar cards, before the post idea.
+It opens with a bold question and a brief real case, then uses separate bold labels for the
+structural change and Benka's editorial conclusion. Render the labels in Russian. End with
+bold source names and clickable arrows. The section appears at most once in seven days.
+
 The dedicated topic is set by the approved private catalog and Telegram worker allowlist. It does
 not inherit an inbound interaction role or use the general channel digest's topic. See the
 [AI briefing design and procedure](../hermes/ai-daily.md).
