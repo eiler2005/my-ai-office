@@ -40,7 +40,7 @@ def extract_json_payload(text: str) -> dict:
     return value
 
 
-def run_agent_text(prompt: str, *, timeout_seconds: int = 180) -> str:
+def run_agent_text(prompt: str, *, timeout_seconds: int = 180, prefer_reserve: bool = False) -> str:
     if not 1 <= timeout_seconds <= 900:
         raise ValueError("Model timeout must be between 1 and 900 seconds")
     proc = subprocess.Popen(
@@ -49,7 +49,8 @@ def run_agent_text(prompt: str, *, timeout_seconds: int = 180) -> str:
         text=True, start_new_session=True,
     )
     try:
-        stdout, _ = proc.communicate(json.dumps({"prompt": prompt, "timeout": timeout_seconds}),
+        stdout, _ = proc.communicate(json.dumps({"prompt": prompt, "timeout": timeout_seconds,
+                                                 "prefer_reserve": prefer_reserve}),
                                      timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
         os.killpg(proc.pid, signal.SIGKILL)
@@ -73,9 +74,9 @@ def run_agent_text(prompt: str, *, timeout_seconds: int = 180) -> str:
         raise AgentRunError("Hermes returned an invalid response") from None
 
 
-def run_agent_json(prompt: str, *, timeout_seconds: int | None = None) -> AgentRunResult:
+def run_agent_json(prompt: str, *, timeout_seconds: int | None = None, prefer_reserve: bool = False) -> AgentRunResult:
     try:
-        text = run_agent_text(prompt, timeout_seconds=timeout_seconds or 180)
+        text = run_agent_text(prompt, timeout_seconds=timeout_seconds or 180, prefer_reserve=prefer_reserve)
         return AgentRunResult(extract_json_payload(text), [])
     except ValueError:
         raise AgentRunError("Hermes returned invalid JSON") from None

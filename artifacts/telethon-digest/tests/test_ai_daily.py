@@ -271,6 +271,39 @@ class EditionRunTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, [story()])
         first, retry = (call.args[0] for call in editorial.call_args_list)
         self.assertTrue(retry.startswith(first))
+        self.assertEqual([call.kwargs["prefer_reserve"] for call in editorial.call_args_list], [False, True])
+
+    async def test_batch_timeout_preserves_validated_sibling_and_final_fallback(self):
+        from benka_integrations.models import AgentRunError
+
+        inputs = [ai_daily.Source(f"tg:1:{n}", "Publisher", f"https://t.me/news/{n}", START,
+                                  "Example " + "x" * 7900) for n in range(10)]
+        async def edit(rows, *, final, **kwargs):
+            if final or rows[0]["ref"] == "s0001":
+                raise AgentRunError("test deadline")
+            return [story(rows[0]["ref"])]
+        stats = {}
+        with patch.object(ai_daily, "_editor_call", side_effect=edit):
+            cards = await ai_daily.edit_sources(inputs, [], START, END, coverage=stats)
+            self.assertEqual(len(cards), 1)
+            self.assertEqual(cards[0]["title"], story()["title"])
+            self.assertEqual(stats, {"editor_batches": 2, "editor_failed_batches": 1, "editor_final_failed": True})
+            previous = await ai_daily.edit_sources(inputs, cards, START, END, coverage={})
+            self.assertEqual(previous, [])
+
+    async def test_full_editor_outage_is_recoverable_without_empty_edition_or_send(self):
+        from benka_integrations.models import AgentRunError
+
+        data = {"mode": "pilot", "window_end": END.isoformat()}
+        client = Telethon({C1: [telegram(1, START, "AI research today")]})
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ai_daily, "STATE_DIR", Path(tmp)), \
+                patch.dict("os.environ", {"DIGEST_SUPERGROUP_ID": "-1009999"}), \
+                patch.object(ai_daily, "_editor_call", side_effect=AgentRunError("deadline")), \
+                patch.object(ai_daily, "_deliver") as send:
+            result = await ai_daily.run_ai_daily(data, catalog(ch(C1)), client)
+            self.assertEqual((result["status"], result["reason"]), ("degraded", "incomplete_editorial_review"))
+            self.assertEqual(list(Path(tmp).glob("*.json")), [])
+            send.assert_not_called()
 
     async def test_disabled_catalog_does_not_read_even_in_dry_run(self):
         picked = catalog(ch(C1))

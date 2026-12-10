@@ -87,3 +87,10 @@ def test_native_model_deadline_terminates_process(protocol_fixture):
     with pytest.raises(AgentRunError, match="deadline"):
         run_agent_json("Return JSON", timeout_seconds=1)
     assert time.monotonic() - started < 3
+
+
+def test_retry_starts_with_configured_reserve(protocol_fixture):
+    configure, requests = protocol_fixture
+    configure(["slow", "ok"])
+    assert run_agent_json("Return JSON", timeout_seconds=30, prefer_reserve=True).payload == {"events": []}
+    assert requests and all("/ok/" in path for path, _ in requests)

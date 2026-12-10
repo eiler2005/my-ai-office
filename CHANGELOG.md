@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [2026-12-10]
 
+### Fixed
+
+- Fixed an editor timeout that stopped the entire scheduled AI Digest before delivery. A retry
+  starts on the reserve provider, and successful screening batches survive sibling or final-editor
+  failures. Incomplete review with no usable story stays recoverable.
+
 ### Added
 
 - The daily AI Digest checks the [Project Radar reading list](docs/hermes/ai-daily.md#what-the-project-radar-authors-are-writing)

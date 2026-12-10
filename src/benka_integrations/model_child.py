@@ -16,6 +16,8 @@ def main():
     providers = json.loads(Path(os.environ["BENKA_MODEL_PROVIDERS_FILE"]).read_text())
     if not isinstance(providers, list) or not providers or len(providers) > 4:
         raise ValueError("Expected one to four explicitly configured providers")
+    if request.get("prefer_reserve") is True and len(providers) > 1:
+        providers = providers[1:] + providers[:1]
     with tempfile.TemporaryDirectory(prefix="benka-model-") as temporary:
         os.environ["HERMES_HOME"] = temporary
         os.chdir(temporary)

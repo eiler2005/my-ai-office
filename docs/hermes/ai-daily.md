@@ -23,6 +23,15 @@ Local Russian and English AI terms and source links select candidate evidence fr
 The shortlist deduplicates items, balances publishers, and admits at most 360 items or 540,000
 characters. The edition distinguishes a capped editorial shortlist from the number of posts read.
 
+Large shortlists are screened in batches of at most 60 items or roughly 60,000 characters, with
+up to five candidate stories per batch. If a call times out or returns invalid data, the retry
+starts with the configured reserve provider when available. A failed batch leaves completed
+batches available. The private run report records the failed batch count and the edition shows
+partial editorial coverage. If final editing fails, the worker can publish validated screening
+drafts after checking their source references, evidence, recent edition history and story limit.
+When editorial review is incomplete and no evidence-backed card survives, the run reports
+`degraded` with `incomplete_editorial_review`. It leaves the edition available for recovery.
+
 Eligible posts are published at or after the start and before the cutoff of the 24-hour window. A
 recent repost or recap does not make an older event new. The worker also reads the local
 Last30Days Personal Feed state at `/sources/last30/YYYY-MM-DD/*.json`. A standalone finding requires
@@ -164,6 +173,15 @@ sent. A degraded publishing run is surfaced in the reconciliation queue, with de
 private worker log. If a delivery is uncertain, use the existing reconciliation path and inspect the target topic
 before any manual replay. The edition freezes private HTML parts under `/app/state/ai-daily` and
 uses stable per-part delivery IDs so re-enqueueing the same edition does not make a new message.
+
+**When the 10:00 issue is missing**, check three records for the same Moscow slot. The native
+cron's `last_status` covers enqueue. The worker's stream entry and private run log cover
+collection and editing. The frozen edition and delivery journal confirm publication in the
+configured topic. The 10:00 timestamp is the cutoff and start of processing. Delivery follows
+editing. If a reviewed failure occurred before the edition was frozen and there are no part
+receipts, replay the original scheduled envelope once through the serial Telegram worker.
+Retain the original run ID and slot, link the recovery entry to the failed job, and verify
+each message ID against its confirmed receipt. A pilot is a distinct edition.
 
 ## Enable or roll back
 

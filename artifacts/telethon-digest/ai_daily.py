@@ -447,12 +447,12 @@ async def _editor_call(rows, *, prior, refs, maximum, final, start, end):
               + "\nEvidence rows:\n" + json.dumps(rows, ensure_ascii=False))
     for attempt in range(2):
         try:
-            result = await asyncio.to_thread(run_agent_json, prompt, timeout_seconds=180)
+            result = await asyncio.to_thread(run_agent_json, prompt, timeout_seconds=180, prefer_reserve=bool(attempt))
             return _validate(result.payload, refs, maximum)
         except (AgentRunError, ValueError):
             if attempt:
                 raise
-            prompt += "\nThe previous response was invalid. Check field values, lengths and all source references."
+            prompt += "\nReturn concise, valid JSON. Check field values, lengths and all source references."
 
 
 def _evidence(ref, source, limit=8000):
@@ -460,25 +460,35 @@ def _evidence(ref, source, limit=8000):
             "source": source.name, "published": source.published.isoformat(), "text": source.text[:limit]}
 
 
-async def edit_sources(sources, history, start, end, author_posts=()):
+async def edit_sources(sources, history, start, end, author_posts=(), *, coverage=None):
+    from benka_integrations.models import AgentRunError
+
     if not sources:
         return []
+    if coverage is None:
+        coverage = {}
     sources = sorted(sources, key=lambda source: (source.published, source.key), reverse=True)
     by_ref = {f"s{i:04}": source for i, source in enumerate(sources, 1)}
     rows = [_evidence(ref, source) for ref, source in by_ref.items()]
-    batches = list(_batches(rows))
+    batches = list(_batches(rows, limit=60_000, max_rows=60))
+    coverage["editor_batches"] = len(batches)
+    drafts = []
     if len(batches) > 1:
         limiter = asyncio.Semaphore(2)
 
         async def screen(batch):
             async with limiter:
-                return await _editor_call(batch, prior=[], refs={row["ref"] for row in batch}, maximum=12,
-                                          final=False, start=start, end=end)
+                try:
+                    return await _editor_call(batch, prior=[], refs={row["ref"] for row in batch}, maximum=5,
+                                              final=False, start=start, end=end)
+                except (AgentRunError, ValueError):
+                    return None
 
         async with asyncio.TaskGroup() as group:
             tasks = [group.create_task(screen(batch)) for batch in batches]
-        screened = [task.result() for task in tasks]
-        drafts = [items[i] for i in range(12) for items in screened if len(items) > i]
+        screened = [items for task in tasks if (items := task.result()) is not None]
+        coverage["editor_failed_batches"] = len(tasks) - len(screened)
+        drafts = [items[i] for i in range(5) for items in screened if len(items) > i]
         rows = [{"draft": draft, "evidence": [_evidence(ref, by_ref[ref], 2000) for ref in draft["refs"]]}
                 for draft in drafts]
         if not rows:
@@ -491,8 +501,15 @@ async def edit_sources(sources, history, start, end, author_posts=()):
     refs = {row["ref"] for row in rows} if len(batches) == 1 else {
         ref for row in rows for ref in row["draft"]["refs"]
     }
-    stories = await _editor_call(rows, prior=prior, refs=refs, maximum=MAX_ITEMS, final=True, start=start, end=end)
-    baseline = _dedup(stories, by_ref, history, author_posts=author_posts)
+    try:
+        stories = await _editor_call(rows, prior=prior, refs=refs, maximum=MAX_ITEMS, final=True, start=start, end=end)
+    except (AgentRunError, ValueError):
+        coverage["editor_final_failed"] = True
+        if len(batches) == 1:
+            coverage["editor_failed_batches"] = 1
+        # Screening did not see edition history. A draft cannot claim a material update here.
+        stories = [{**draft, "update": ""} for draft in drafts]
+    baseline = _dedup(stories, by_ref, history, author_posts=author_posts)[:MAX_ITEMS]
     return await _review_desks(stories, baseline, by_ref, history, author_posts, start, end)
 
 
@@ -630,6 +647,8 @@ def render_edition(stories, start, end, report, *, pilot=False):
     if report.get("editor_candidates", 0) < report.get("topical_candidates", 0):
         blocks[0] += (f"\n<i>Редактору передано {report['editor_candidates']} из {report['topical_candidates']} "
                       "тематических источников после отбора и удаления дублей</i>")
+    if missed := report.get("editor_failed_batches"):
+        blocks[0] += f"\n<i>Часть материалов пропущена · редактор не обработал {missed} из {report['editor_batches']} подборок</i>"
     by_rubric = defaultdict(list)
     for n, story in enumerate(stories):
         refs = {source["url"]: source["name"] for source in story["sources"]}
@@ -801,7 +820,7 @@ async def run_ai_daily(data, config, client=None):
         candidates, topical = _select_candidates(sources + last30)
         coverage.update(topical_candidates=topical, editor_candidates=len(candidates))
         history = _history(end, exclude=path)
-        stories = await edit_sources(candidates, history, start, end, author_posts)
+        stories = await edit_sources(candidates, history, start, end, author_posts, coverage=coverage)
         sources_by_key = {source.key: source for source in sources}
         for story in stories:
             extra = next((corroboration[link] for key in story["source_keys"] if key in sources_by_key
@@ -817,6 +836,8 @@ async def run_ai_daily(data, config, client=None):
                 logger.warning("Optional Radar reading unavailable (%s)", type(exc).__name__)
                 coverage["radar_reading"] = {"unavailable": True}
         coverage["selected_stories"] = len(stories)
+        if not stories and (coverage.get("editor_failed_batches") or coverage.get("editor_final_failed")):
+            return {**_result({**state, "status": "degraded"}), "reason": "incomplete_editorial_review"}
         preview = render_edition(stories, start, end, coverage, pilot=mode == "pilot")
         state.update(stories=stories, chunks=_apply_part_headers(_split_text(preview)),
                      status="pending" if stories else "empty")
