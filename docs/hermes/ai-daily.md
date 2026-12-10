@@ -81,6 +81,8 @@ for the current edition. Its opening names the observed case and links to the so
 explains who may change their behavior and why, followed by Benka's own conditional conclusion.
 The model must cite one to three supplied references and provide a verifiable excerpt for the
 opening case. Benka leaves that excerpt out of the Telegram copy.
+The brief specifies separate length ranges for the headline, case, interpretation and conclusion,
+and asks for a short verbatim excerpt that fits the validator's limits.
 
 The existing daily job makes a single bounded editorial call when a validated edition is available
 and at least seven days separate it from any scheduled Long View already frozen for delivery.
@@ -251,6 +253,21 @@ original scheduled envelope with its original cutoff and run ID. All five screen
 completed. The worker selected 11 stories, including one Project Radar article, and Telegram
 confirmed both parts in the dedicated topic at 10:40:46 Moscow time. The operator recorded the
 resolution against the failed queue entry and verified the next native slot.
+
+### Long View production rollout
+
+On 10 December the Long View rollout updated only `worker-telegram`. The final image
+`benka-hermes:ai-long-view-4eb3804188247b` passed 31 AI Digest and Project Radar tests
+with networking disabled. Before switching, the operator checked that the worker's queue was
+idle and checksummed a cold backup of its state and Telethon session. The exact delivery
+route and all six native Telegram slots remained in place. The next AI Digest was scheduled
+for 11 December at 10:00 Moscow time. A private dry run completed with six news cards and
+zero sends. It exposed an editorial length validation failure. The revised prompt passed
+a separate editor and HTML rendering check using stories from a confirmed production issue.
+
+To roll back the column, restore the pre-rollout Telegram image
+`benka-hermes:ai-editor-recovery-31af7caa6bcd2c` from the saved private release record and
+recreate only the Telegram worker with `--no-deps`. Preserve publication state and receipts.
 
 ## Quality checks
 

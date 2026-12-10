@@ -227,11 +227,13 @@ class EditionRunTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(await ai_daily._review_long_view(cards, previous, {}, END))
         new_draft = long_view(topic_key="training-on-exceptions", title="Кому поручат разбор исключений?",
                               conclusion="На сложных обращениях важно проверять навыки обеих смен.",
-                              refs=["d1", "w1"])
+                              refs=["d1", "w1"], proof="Команда разобрала тридцать сложных обращений")
+        original = ai_daily.Source(cards[0]["source_keys"][0], "Publisher", "https://t.me/test/123", START,
+                                   "Команда разобрала\nтридцать сложных обращений за смену.")
         previous[0] = (END - ai_daily.LONG_VIEW_INTERVAL, previous[0][1])
         with patch("benka_integrations.models.run_agent_json",
                    return_value=SimpleNamespace(payload={"long_view": new_draft})):
-            accepted = await ai_daily._review_long_view(cards, previous, {}, END)
+            accepted = await ai_daily._review_long_view(cards, previous, {original.key: original}, END)
         self.assertEqual(accepted["topic_key"], new_draft["topic_key"])
         self.assertEqual(accepted["basis"], cards[0]["event_key"])
 
