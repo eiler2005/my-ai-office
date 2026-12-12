@@ -56,7 +56,8 @@ def source_link(item):
         "simonwillison.net": "Simon Willison",
         "newsletter.pragmaticengineer.com": "The Pragmatic Engineer",
     }
-    label = names.get(host, host.removeprefix("www."))
+    label = item.get("source") if item.get("discussion") else None
+    label = label or names.get(host, host.removeprefix("www."))
     return f'<a href="{html.escape(url, quote=True)}">{esc(label, 60)}</a>'
 
 

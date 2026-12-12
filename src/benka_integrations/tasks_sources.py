@@ -5,7 +5,7 @@ import json
 import re
 import ssl
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -124,6 +124,119 @@ def reddit(settings):
             "items": items}
 
 
+def reddit_thread(value):
+    try:
+        parts = urlsplit(url_key(value))
+        if parts.scheme != "https" or parts.port is not None:
+            return ""
+    except ValueError:
+        return ""
+    if parts.hostname in {"www.reddit.com", "old.reddit.com", "reddit.com"}:
+        match = re.fullmatch(r"/(?:r/[^/]+/)?comments/([a-z0-9]+)(?:/[^/]+)?", parts.path, re.I)
+    elif parts.hostname == "redd.it":
+        match = re.fullmatch(r"/([a-z0-9]+)", parts.path, re.I)
+    else:
+        return ""
+    return "https://www.reddit.com/comments/" + match[1].lower() if match else ""
+
+
+DISCUSSION_ANGLES = (
+    (r"\b(compact\w*|context window|handoff|memory|forget\w*)\b",
+     "Возьми одну длинную задачу и проверь, какие решения и следующий шаг сохранились в новой сессии."),
+    (r"\b(review\w*|verif\w*|eval\w*|benchmarks?)\b",
+     "Возьми одну задачу и сравни, какие пропуски нашлись при самопроверке и при отдельной проверке по критериям."),
+    (r"\b(local model|local llm|open weights|self.host\w*)\b",
+     "Сравни две модели на одной регулярной задаче и покажи, какую оставил после недели работы и почему."),
+    (r"\b(workflow\w*|automat\w*|manual\w*|time saving\w*)\b",
+     "Разбери одну повторяющуюся задачу и замерь отдельно исполнение, проверку результата и ручные исправления."),
+    (r"\b(saas|prototype|paying customer\w*|product idea\w*)\b",
+     "На одном своём проекте сопоставь время на прототип с тем, когда появился первый проверяемый сигнал спроса."),
+)
+
+
+def reddit_discussion(row, source):
+    url = reddit_thread(row.get("discussion_url"))
+    if not url:
+        return None
+    title = row.get("title") or ""
+    excerpt = row.get("summary_ru") or row.get("excerpt") or ""
+    community = line(row.get("subreddit") or row.get("source_section"), 45)
+    angle = next((action for pattern, action in DISCUSSION_ANGLES
+                  if re.search(pattern, title + " " + line(excerpt, 320), re.I)), "")
+    item = candidate(title, url, source=source, when=row.get("published_at"),
+                     why=f"Обсуждение в r/{community} · {excerpt}" if community else excerpt,
+                     action=angle)
+    return {**item, "discussion": True} if item and item["date"] else None
+
+
+def reddit_discussion_feed(rows, source, release):
+    items = [item for row in rows if (item := reddit_discussion(row, source))]
+    return {"id": release, "edition": max((item["date"] for item in items), default=""),
+            "items": distinct(items, count=100)}
+
+
+def reddit_pulse(settings):
+    base = settings["reddit_url"].rstrip("/") + "/api/v2/reddit-pulse"
+    latest = read_json(base + "/summary", timeout=5)
+    release = latest["signal_release_id"]
+    if not release:
+        return reddit_discussion_feed([], "Reddit Pulse", "")
+    page = read_json(base + "?" + urlencode({"signal_release": release, "page_size": 150,
+                                            "sort": "comments"}), timeout=5)
+    if page["signal_release_id"] != release:
+        raise ValueError("Reddit Pulse release changed")
+    return reddit_discussion_feed(page["items"], "Reddit Pulse", release)
+
+
+def reddit_selection(settings):
+    base = settings["reddit_url"].rstrip("/")
+    page = read_json(base + "/api/v2/news?channel=broad&provider=reddit&view=items&page_size=100&sort=fresh",
+                     timeout=5)
+    if not page["publication_id"] or page.get("preview"):
+        raise ValueError("No published Reddit selection")
+    return reddit_discussion_feed([row for row in page["items"] if row["provider"] == "reddit"],
+                                 "Выборка Reddit Compass", page["publication_id"])
+
+
+def reddit_snapshot(path, today):
+    days = sorted((p for p in path.glob("????-??-??/posts.jsonl")
+                   if re.fullmatch(r"\d{4}-\d{2}-\d{2}", p.parent.name) and p.parent.name <= today),
+                  reverse=True)
+    if not days:
+        return reddit_discussion_feed([], "Снимок Reddit Compass", "")
+    snapshot = days[0]
+    stamp = date.fromisoformat(snapshot.parent.name).isoformat()
+    if snapshot.stat().st_size > MAX_BYTES:
+        raise ValueError("Reddit snapshot exceeds the limit")
+    rows = []
+    with snapshot.open() as stream:
+        for line_text in stream:
+            row = json.loads(line_text)
+            if row["snapshot_date"] != stamp:
+                raise ValueError("Reddit snapshot date mismatch")
+            if row.get("over_18") or row.get("stickied"):
+                continue
+            permalink = row.get("permalink") or ""
+            if permalink.startswith("/r/"):
+                permalink = "https://www.reddit.com" + permalink
+            rows.append({**row, "discussion_url": permalink, "published_at": row.get("created_utc"),
+                         "excerpt": row.get("selftext")})
+    rows.sort(key=lambda row: row.get("num_comments") or 0, reverse=True)
+    return reddit_discussion_feed(rows, "Снимок Reddit Compass", stamp)
+
+
+def reddit_health(settings):
+    base = settings["reddit_url"].rstrip("/") + "/api/v2"
+    runs = read_json(base + "/runs?limit=8", timeout=5)
+    run = next((row for row in runs if row["profile"] == "broad" and row["status"] == "complete"), None)
+    if run is None:
+        return {}
+    rows = read_json(base + "/source-health?" + urlencode({"run_id": run["run_id"]}), timeout=5)
+    reddit_row = next((row for row in rows if row["source_id"] == "reddit" and row["provider"] == "reddit"), {})
+    return {"edition": run["snapshot_date"], "status": reddit_row.get("status", "unknown"),
+            "count": reddit_row.get("count")}
+
+
 def editorial(settings, today):
     file = Path(settings["editorial_file"])
     book = json.loads(file.read_text())
@@ -148,14 +261,15 @@ def words(title):
 
 
 def distinct(items, excluded=(), count=2):
-    selected, urls = [], set(excluded)
+    selected, urls = [], {reddit_thread(url) or url for url in excluded}
     for item in items:
-        if item["url"] in urls:
+        links = {reddit_thread(url) or url for url in (item["url"], item.get("discussion_url")) if url}
+        if links.intersection(urls):
             continue
         terms = words(item["title"])
         if any(terms and len(terms & old) / len(terms | old) >= .65 for old in (words(i["title"]) for i in selected)):
             continue
-        urls.add(item["url"])
+        urls.update(links)
         selected.append(item)
         if len(selected) == count:
             break

@@ -14,6 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   changing the confirmed morning brief. Documented how to check the weekly evidence and
   distinguish a recent poll from an old research edition.
 
+### Added
+
+- Connected Reddit Pulse and Reddit Compass selections to the personal tasks editorial
+  shortlist. Pitches use the original discussion date, and the private Reddit view reports
+  collection coverage separately from published editions.
+
 ## [2026-12-10]
 
 ### Fixed
@@ -23,6 +29,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   failures. Incomplete review with no usable story stays recoverable.
 
 ### Added
+
+- Added a local [editorial preview](docs/hermes/editorial-ideas.md#pilot-and-decision-to-build)
+  with source coverage, evidence deduplication and a manual handoff to the tasks writing desk.
 
 - Added an optional [Long View column](docs/hermes/ai-daily.md#long-view) to AI Digest. A concrete
   sourced case grounds a five-to-ten-year scenario and a separate editorial conclusion. The

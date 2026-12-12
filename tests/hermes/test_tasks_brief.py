@@ -73,3 +73,71 @@ def test_daily_pitch_needs_recent_evidence_and_selected_subject_and_source():
     assert row["date"] == "2026-11-16" and not sources.pitchable(row,policy,"2026-12-01")
     assert sources.pitchable({**row,"date":"2026-12-01"},policy,"2026-12-01")
     assert not sources.pitchable({**row,"date":"","url":"https://example.org.invalid/x"},policy,"2026-12-01")
+
+
+def test_reddit_discussions_are_selected_from_the_tasks_poll(monkeypatch, tmp_path):
+    now = datetime(2026, 12, 12, 9, 15, tzinfo=tb.MSK)
+    client = fakeredis.FakeRedis(decode_responses=True)
+    queue = tmp_path / "queue.json"
+    queue.write_text(json.dumps({"reviewed_on": "2026-12-12", "research_terms": ["compact", "review"]}))
+    cfg = {"projects": {}, "reddit_url": "https://compass.example.test", "editorial_file": str(queue)}
+    original = "https://www.reddit.com/r/ClaudeAI/comments/abc/a_post"
+    row = {"title": "After I compact the agent's context", "discussion_url": original,
+           "subreddit": "ClaudeAI", "published_at": "2026-12-11T12:00:00Z"}
+    old = {**row, "title": "How do you review agent work?", "discussion_url": "https://redd.it/xyz",
+           "published_at": "2026-11-17T12:00:00Z"}
+
+    def response(url, *, timeout):
+        if url.endswith("/summary"):
+            return {"signal_release_id": "release_1"}
+        if "/reddit-pulse?" in url:
+            assert "signal_release=release_1" in url
+            return {"signal_release_id": "release_1", "items": [old, row]}
+        if "/news?" in url:
+            return {"publication_id": "publication_1", "items": [
+                {**row, "provider": "reddit", "discussion_url": "https://redd.it/abc"}]}
+        if "/runs?" in url:
+            return [{"profile": "broad", "status": "complete", "snapshot_date": "2026-12-11",
+                     "run_id": "2026-12-11:broad"}]
+        if "/source-health?" in url:
+            return [{"source_id": "reddit", "provider": "reddit", "status": "empty", "count": 0}]
+        pytest.fail(f"Unexpected URL {url}")
+
+    monkeypatch.setattr(sources, "read_json", response)
+    monkeypatch.setattr(sources, "radar", lambda *args: [])
+    monkeypatch.setattr(sources, "reddit", lambda cfg: {"items": []})
+    tb.collect(client, cfg, "", now)
+    assert tb.read(client, "reddit_pulse")["data"]["edition"] == "2026-12-11"
+    heading, items = tb.stories(client, now, "reddit")
+    assert "Сбор Reddit за 2026-12-11 · пусто" in heading
+    assert [item["url"] for item in items] == [
+        "https://www.reddit.com/comments/abc", "https://www.reddit.com/comments/xyz"]
+    _, pitches = tb.stories(client, now, "daily")
+    assert len(pitches) == 1 and pitches[0]["url"] == items[0]["url"] and pitches[0]["action"]
+    from benka_integrations import tasks_editorial as desk
+    cards = desk.save_edition(client, cfg, now, pitches, rows=[])
+    text, _ = tb.tasks_telegram.compose(client, cfg, now, pitches=pitches, rows=[], cards=cards)
+    assert "Reddit Pulse" in text and "Для нас" in text and items[0]["url"] in text
+    assert any("bd:2026-12-12:pitch1" == choice[1] for group in desk.buttons(cards, "2026-12-12")
+               for choice in group)
+    monday = now.replace(hour=0, minute=0) - timedelta(days=now.weekday())
+    client.zadd(tb.PREFIX + "sent-days", {monday.date().isoformat(): monday.timestamp()})
+    client.set(tb.PREFIX + "list:" + monday.date().isoformat(), tb.dumps({"pitches": [pitches[0]] * 2}))
+    assert not tb.stories(client, now, "daily")[1]
+    assert not tb.stories(client, now + timedelta(days=8), "ideas")[1]
+
+
+def test_reddit_snapshot_separates_collection_day_from_post_date(tmp_path):
+    folder = tmp_path / "2026-12-11"
+    folder.mkdir()
+    row = {"snapshot_date": "2026-12-11", "title": "Where did my handoff go?",
+           "permalink": "/r/ClaudeAI/comments/abc/topic/", "created_utc": "2026-12-07T12:00:00Z",
+           "subreddit": "ClaudeAI", "num_comments": 42}
+    file = folder / "posts.jsonl"
+    file.write_text(json.dumps(row) + "\n")
+    edition = sources.reddit_snapshot(tmp_path, "2026-12-12")
+    assert edition["id"] == "2026-12-11"
+    assert edition["edition"] == edition["items"][0]["date"] == "2026-12-07"
+    file.write_text(json.dumps({**row, "snapshot_date": "2026-12-10"}))
+    with pytest.raises(ValueError, match="date mismatch"):
+        sources.reddit_snapshot(tmp_path, "2026-12-12")

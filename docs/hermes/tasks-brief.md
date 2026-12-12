@@ -57,7 +57,8 @@ part of the owner's editorial process.
 | --- | --- | --- |
 | Project Radar | Allowlisted projects, status and its origin, next action, agreed date and period, latest attempt and last successful check per source. | The project's nominated authority records acceptance for that specific period. A commit can show activity. |
 | Last30Days on Hermes | Read the saved structured output of the 07:00 preset once. Use generation time, ranked themes, original URLs, successful query count and errors. | A dated research candidate. Report limited coverage when a source fails. If today's digest is missing, label the last available edition by date. [Persistence](../../artifacts/signals-bridge/last30days_persistence.py) |
-| Reddit Compass / Reddit Radar | Read the active Broad edition through `GET /api/v2/engine/stories?channel=broad`. Pin its publication ID for the story detail and follow the original evidence. Check daily and label the edition date. | The same edition on consecutive mornings counts once. Daily raw discussions, if enabled separately, carry the label “discussion”. [Release procedure](https://github.com/eiler2005/reddit-compass/blob/main/docs/MANUAL_RELEASE_RUNBOOK.md) |
+| Reddit Compass / Reddit Radar | Read the active Broad edition through `GET /api/v2/engine/stories?channel=broad`. Pin its publication ID for the story detail and follow the original evidence. | The same edition on consecutive mornings counts once. [Release procedure](https://github.com/eiler2005/reddit-compass/blob/main/docs/MANUAL_RELEASE_RUNBOOK.md) |
+| Reddit Pulse and Compass selections | Read Pulse with its signal release ID pinned and the Reddit-only items from Broad's published News view. Optionally read the producer's dated `posts.jsonl` export. Check the latest complete Broad run's Reddit source-health row independently. | A discussion carries the original post date and source label. A release built from old posts retains those post dates. A completed run can report zero Reddit records. |
 | Editorial register | Recent pitches, decisions, drafts and published URLs. | Submission and publication each have their own state. A live link confirms publication. |
 | Personal calendar or routines and interview practice log | Only the owner's enabled slots, the next exercise and a display-safe description. | A dated check-in for training, a saved answer or reviewed exercise for interview practice. |
 
@@ -97,6 +98,17 @@ For interview prep, a possible starting cadence is two 25-minute sessions a week
 concrete output such as one recorded answer. Show a workout only for an agreed routine or
 calendar slot. The owner can record completion afterwards. These lanes can be enabled one at
 a time. An optional weekly recap fits inside the regular morning message.
+
+The collector uses the existing private `reddit_url` for Pulse, published selections and
+coverage. To include a producer-exported selection before it reaches Broad, place a finalized
+Reddit Compass `posts.jsonl` under `data/tasks/editorial/reddit-snapshots/YYYY-MM-DD/`.
+The newest available dated snapshot is read from the existing read-only editorial mount.
+`tasks-reddit` shows the available sources and the state of the latest completed Reddit
+collection. It labels an older selection as archival. New discussion pitches require an original
+post from the last seven days, a match in the existing editorial register's `research_terms`,
+and a concrete experiment or comparison. Short links and subreddit links to the same post count
+once. The daily brief proposes at most two such discussions per Moscow calendar week and reuses
+the existing buttons and private draft cards. [Editorial design](editorial-ideas.md)
 
 ## From a project to the topic
 

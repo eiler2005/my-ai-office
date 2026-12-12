@@ -15,7 +15,8 @@ from .queue import enqueue
 
 MSK = ZoneInfo("Europe/Moscow")
 PREFIX = "benka:tasks:v1:"
-FEEDS = ("editorial", "last30", "reddit")
+DISCUSSION_FEEDS = ("reddit_pulse", "reddit_selection", "reddit_snapshot")
+FEEDS = ("editorial", "last30", "reddit", *DISCUSSION_FEEDS)
 VIEWS = {"status", "overdue", "ideas", "last30", "reddit", "outline"}
 
 
@@ -77,6 +78,15 @@ def collect(client, cfg, key, now):
         record(client, "editorial", lambda: sources.editorial(cfg, now.date().isoformat()), now)
         record(client, "last30", lambda: sources.last30(cfg), now)
         record(client, "reddit", lambda: sources.reddit(cfg), now)
+        if cfg.get("reddit_url"):
+            record(client, "reddit_pulse", lambda: sources.reddit_pulse(cfg), now)
+            record(client, "reddit_selection", lambda: sources.reddit_selection(cfg), now)
+            record(client, "reddit_health", lambda: sources.reddit_health(cfg), now)
+        if cfg.get("editorial_file"):
+            snapshots = Path(cfg["editorial_file"]).parent / "reddit-snapshots"
+            if snapshots.is_dir() or read(client, "reddit_snapshot"):
+                record(client, "reddit_snapshot",
+                       lambda: sources.reddit_snapshot(snapshots, now.date().isoformat()), now)
 
 
 def local(value):
@@ -144,6 +154,7 @@ def project_text(client, cfg, key, now, details=False, overdue_only=False):
 def stories(client, now, view, *, history=True):
     state = {k: read(client, k) for k in FEEDS}
     today = now.date().isoformat()
+    recent = (now.date() - timedelta(days=7)).isoformat()
     pool = {}
     headings = {}
     for k, s in state.items():
@@ -159,9 +170,29 @@ def stories(client, now, view, *, history=True):
                                (k == "reddit" and edition < (now.date() - timedelta(days=14)).isoformat()) or
                                (k == "editorial" and s.get("success","")[:10] != today)):
             pool[k] = []
-    if view in {"reddit", "last30"}:
-        name = "Reddit Radar" if view == "reddit" else "Last30Days"
-        return name + " · " + headings[view], sources.distinct(pool[view], count=3)
+    if view == "reddit":
+        health = read(client, "reddit_health")
+        observed = health.get("data", {})
+        status = {"ok": "получено", "empty": "пусто", "failed": "ошибка"}.get(
+            observed.get("status"), "покрытие неизвестно")
+        count = observed.get("count")
+        note = f"Сбор Reddit за {observed['edition']} · {status}" if observed.get("edition") else ""
+        if note and count is not None:
+            note += f" · {count} записей"
+        if health.get("error"):
+            note = (note + " · " if note else "") + "свежая сверка сбора недоступна"
+        names = zip(("Reddit Pulse", "Выборка Compass", "Снимок Compass"), DISCUSSION_FEEDS)
+        coverage = [f"{name} · {headings[key]}" for name, key in names if state[key]]
+        if note:
+            coverage.append(note)
+        threads = [item for key in DISCUSSION_FEEDS for item in pool[key] if item["date"] <= today]
+        threads = sorted(threads, key=lambda item: (item["date"] >= recent, bool(item.get("action"))), reverse=True)
+        if threads and all(item["date"] < recent for item in threads):
+            coverage.append("Архивные обсуждения · за последние 7 дней находок нет")
+        return "\n".join(coverage) or "Reddit Radar · " + headings["reddit"], sources.distinct(
+            threads + pool["reddit"], count=3)
+    if view == "last30":
+        return "Last30Days · " + headings[view], sources.distinct(pool[view], count=3)
     blocked = set(state["editorial"].get("data", {}).get("excluded", []))
     if history:
         blocked.update(client.zrangebyscore(PREFIX + "used", (now - timedelta(days=14)).timestamp(), "+inf"))
@@ -170,7 +201,25 @@ def stories(client, now, view, *, history=True):
     feed_order = ("reddit", "last30") if now.date().toordinal() % 2 else ("last30", "reddit")
     policy = dict(state["editorial"].get("data", {}), earliest=(now.date() - timedelta(days=14)).isoformat())
     curated = [v for k in feed_order for v in pool[k] if sources.pitchable(v, policy, today)]
-    return "Темы для канала", sources.distinct(owned + curated, blocked, count=2)
+    discussion_policy = {**policy, "earliest": recent, "research_domains": ["reddit.com"]}
+    discussions = [
+        item for key in DISCUSSION_FEEDS for item in pool[key]
+        if not state[key].get("error") and state[key].get("success", "")[:10] == today
+        and recent <= item["date"] <= today and item.get("action")
+        and sources.pitchable(item, discussion_policy, today)
+    ]
+    if view == "daily" and discussions:
+        week_start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=now.weekday())
+        days = client.zrangebyscore(PREFIX + "sent-days", week_start.timestamp(),
+                                   "(" + str(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()))
+        shown = sum(
+            row.get("discussion", False)
+            for day in days
+            for row in read(client, "list:" + day).get("pitches", [])
+        )
+        discussions = sources.distinct(discussions, blocked | {item["url"] for item in owned},
+                                       count=2 - shown) if shown < 2 else []
+    return "Темы для канала", sources.distinct(owned + discussions + curated, blocked, count=2)
 
 
 def story_lines(items, *, expanded=False):
