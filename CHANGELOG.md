@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [2026-12-12]
+
+### Verified
+
+- [Checked scheduled services and delivery evidence](docs/hermes/acceptance.md#scheduled-services-review-2026-12-12)
+  for seven calendar dates. Refreshed the private project cache and editorial queue without
+  changing the confirmed morning brief. Documented how to check the weekly evidence and
+  distinguish a recent poll from an old research edition.
+
 ## [2026-12-10]
 
 ### Fixed

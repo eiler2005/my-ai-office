@@ -9,6 +9,34 @@ activation; this cutover was performed only after a separate instruction from th
 By Denis's instruction, further builds and tests run on the VPS; GitHub Actions is not used for
 them. Production tokens, the production bot, mail, and Syncthing are never used in rehearsal tests.
 
+## Scheduled services review, 2026-12-12
+
+The observation period covers December 6 through midday December 12 in Moscow. The
+scheduler showed the expected jobs enabled, scheduled and last successful. The following
+checks used the queue, saved editions and delivery journal independently. The final day
+only includes slots that had already fallen due.
+
+| Service | Evidence observed | Limits |
+| --- | --- | --- |
+| Personal tasks | Seven successful morning polls and seven briefs with a confirmed message identifier for the configured private destination. All seven receipts were timestamped within the 09:30 minute. | December 10–12 retain four structured project snapshots per brief. Earlier formats do not carry the same snapshot field. |
+| Telegram Digest | 26 interval and six editorial jobs completed. All five slots on December 10 and 11 and both due slots on December 12 had confirmed message parts in their scheduled hour. | The job count covers seven calendar dates. Delivery checks for this format cover the last three dates. Multipart messages count as one slot. |
+| AI Digest | The December 10 10:00 attempt required reconciliation. A 10:29 recovery completed. All nine message parts across the December 9–12 saved editions matched confirmations for their destination and message identifiers. | Keep the failed attempt in history. Do not retry a confirmed edition. |
+| Last30Days | Seven 07:00 runs completed. Each dated file matched the configured preset, eight successful queries out of eight, and seven themes. | The research files establish collection. Their presence alone does not establish Telegram delivery. |
+| Knowledge | Seven daily wiki reports, the December 6 weekly maintenance run and 314 scheduled retrieval scans through 12:30 on December 12 completed. | A scan completion does not attest to the quality of each indexed document. No additional weekly write was requested. |
+
+The personal tasks poll was refreshed after acceptance of new project work. All four
+bank authorities were fresh, with five open periods and zero overdue dates. A render
+check used the saved state without entering the delivery path. The earlier frozen
+message and receipt remained byte-identical. The older broad research feed was dated
+November 23, outside the fourteen-day suggestion window. A successful fetch does not
+make that edition current.
+
+The existing three editorial suggestions were already in recent history. A private
+queue refresh retained them and added three sourced proposals and one dated follow-up.
+The preview returned a new proposal and the follow-up date loaded correctly. No new
+channel post or same-day briefing was sent. Reader selection and a fresh inbound
+conversation remain separate observations. See the [verification steps](tasks-brief.md#checking-a-completed-week).
+
 ## VPS sidecar maintenance, 2026-12-09
 
 Benka's Redis moved from 7.4.11 to 7.4.12 after the new image loaded a disposable copy

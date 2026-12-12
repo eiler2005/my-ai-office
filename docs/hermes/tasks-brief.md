@@ -240,3 +240,25 @@ The sender freezes the content and reconciles ambiguous Telegram responses.
    topics that slipped through. Start with projects, then add editorial and optional routines
    as their sources become available. To roll back, pause the two jobs and remove the private
    delivery route while preserving the cache and receipts for reconciliation.
+
+## Checking a completed week
+
+Use the [December review](acceptance.md#scheduled-services-review-2026-12-12) as a worked example.
+Keep operational evidence private and publish aggregate counts only.
+
+1. For each Moscow date, check the enabled scheduler slots against the poll and brief
+   streams. Verify worker completion separately. Retain the original attempt when a
+   later recovery succeeds.
+2. Compare the frozen brief and delivery record by date and destination. Require
+   confirmed status, a message identifier and a send timestamp. Count dates separately
+   from message parts. An older edition may lack structured project snapshots.
+3. When a project changes after breakfast, refresh only its approved project key with
+   the poll worker. Inspect the bank observation time, open periods, labels and due
+   dates. Compare a local render to the bank. Verify the frozen brief and receipt are
+   unchanged. A poll check never requires a resend.
+4. Check the generation date of each research source independently of the poll time.
+   Inspect the fourteen-day history and published-source exclusions before adding an
+   editorial suggestion. Preserve prior decisions, keep a private snapshot, and
+   preview dated plans on the intended day. Record any missing source coverage.
+5. Verify the next scheduled slots and leave genuine inbound routing, reader selection
+   and editorial publication as separate checks.
