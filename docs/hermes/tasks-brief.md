@@ -236,6 +236,20 @@ topic. Synchronize just these two names with `schedules.sync(..., only={"tasks-p
 The daily slot uses the Moscow date. Missed slots may be enqueued again on that same date.
 The sender freezes the content and reconciles ambiguous Telegram responses.
 
+### Reddit Compass rollout on 12 December 2026
+
+The tasks workers and gateway moved to `benka-hermes:tasks-reddit-174048c8798e`. The candidate
+passed 377 regression checks and the native Hermes contract in an isolated VPS rehearsal.
+The deployment kept a checksummed cold snapshot and the previous image selections.
+The gateway returned healthy and the dashboard returned HTTP 200 after recreation.
+
+A poll through the production queue refreshed both Reddit projections. Each yielded 99
+discussion cards after deduplication within that projection. Both projections showed
+17 November as the newest original post date. The completed collection for 11 December
+reported zero Reddit records. The private preview showed three archived discussions.
+The 12 December morning edition and its receipt matched their pre-rollout records.
+Native cron showed the next poll and brief on 13 December at 09:15 and 09:30 Moscow time.
+
 ## Pilot and acceptance
 
 1. **Contract rehearsal.** Share a synthetic fixture between Radar and Office. Cover overdue at

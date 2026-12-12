@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Connected Reddit Pulse and Reddit Compass selections to the personal tasks editorial
   shortlist. Pitches use the original discussion date, and the private Reddit view reports
   collection coverage separately from published editions.
+  [Deployed and verified on Hermes](docs/hermes/tasks-brief.md#reddit-compass-rollout-on-12-december-2026).
 
 ## [2026-12-10]
 
